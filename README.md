@@ -8,7 +8,7 @@ e um modo livre com um terminal por pessoa.
 
 | Fase                                       | Situação                                     |
 | ------------------------------------------ | -------------------------------------------- |
-| 0. Setup (Docker, Kubernetes, CI, Pages)   | pronto                                       |
+| 0. Setup (Docker, Kubernetes, CI)          | pronto                                       |
 | 1–3. Motor Git (local, integração, remoto) | pronto: 33 testes + golden contra o Git real |
 | 4. UI do modo livre                        | próxima                                      |
 | 5. Modo guiado                             | próxima                                      |
@@ -59,6 +59,6 @@ narração. O motor calcula os estados, e o teste golden garante que eles batem 
 
 ## Fluxo de trabalho
 
-- `main` protegida; cada fase vai numa branch `feat/...` com PR.
-- A CI (typecheck, lint, formatação, testes e golden) precisa estar verde para o merge.
-- O deploy no GitHub Pages acontece a cada merge na `main` (`.github/workflows/pages.yml`).
+- O GitHub guarda o código; o projeto roda só localmente (Compose ou Kubernetes).
+- A cada push, a CI do GitHub roda typecheck, lint, formatação, testes e golden.
+- Antes de enviar, rode `docker compose run --rm dev npm run check`.
