@@ -10,7 +10,7 @@ e um modo livre com um terminal por pessoa.
 | ------------------------------------------ | -------------------------------------------- |
 | 0. Setup (Docker, Kubernetes, CI)          | pronto                                       |
 | 1–3. Motor Git (local, integração, remoto) | pronto: 33 testes + golden contra o Git real |
-| 4. UI do modo livre                        | próxima                                      |
+| 4. UI do modo livre                        | pronto: http://localhost:5173                |
 | 5. Modo guiado                             | próxima                                      |
 
 Os protótipos que originaram o projeto estão em [docs/prototypes/](docs/prototypes/).
@@ -25,6 +25,7 @@ No VS Code, `Ctrl+Shift+P` → **Tasks: Run Task** lista todos os comandos abaix
 | Servidor com hot reload (http://localhost:5173)            | `docker compose up dev`                                                 |
 | Testes uma vez / em modo watch                             | `docker compose run --rm dev npm test` / `docker compose run --rm test` |
 | Motor × Git real                                           | `docker compose run --rm dev npm run golden`                            |
+| Interface num navegador real (screenshots em `.smoke/`)    | `bash scripts/smoke.sh` (com o `dev` no ar)                             |
 | Tudo que a CI roda                                         | `docker compose run --rm dev npm run check`                             |
 | Instalar/atualizar dependências                            | `docker compose run --rm dev npm install <pacote>`                      |
 | Build de produção + deploy no Kubernetes do Docker Desktop | `bash scripts/k8s.sh up`                                                |

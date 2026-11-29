@@ -128,6 +128,14 @@ export class World {
     repo.worktree[path] = content;
   }
 
+  /** Liga/desliga a proteção contra force push de uma branch no remoto (configuração do GitLab). */
+  setProtected(remoteId: string, branch: string, on: boolean) {
+    this.pushUndo();
+    const repo = this.remote(remoteId);
+    if (on) repo.protectedBranches.add(branch);
+    else repo.protectedBranches.delete(branch);
+  }
+
   // ---------------------------------------------------------------- merge requests (GitLab)
 
   /**

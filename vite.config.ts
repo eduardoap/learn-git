@@ -9,6 +9,8 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
+    // acesso de outros containers (ex.: testes de navegador com Playwright)
+    allowedHosts: ['dev', 'host.docker.internal'],
     // montagens do Windows dentro do Docker não propagam eventos de arquivo
     watch: process.env.CHOKIDAR_USEPOLLING === 'true' ? { usePolling: true, interval: 200 } : {},
   },

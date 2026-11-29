@@ -30,6 +30,12 @@
       "problemMatcher": []
     },
     {
+      "label": "test: navegador (Playwright, screenshots em .smoke/)",
+      "type": "shell",
+      "command": "bash scripts/smoke.sh",
+      "problemMatcher": []
+    },
+    {
       "label": "check: typecheck + lint + format + testes",
       "type": "shell",
       "command": "docker compose run --rm dev npm run check",
