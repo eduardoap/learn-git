@@ -1,0 +1,645 @@
+<title>Ana, Bruno e o GitLab</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: três repositórios lado a lado (Ana | GitLab | Bruno), controles no meio, narração + terminal + arquivo embaixo */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --panel-2:#f7f8fa; --fg:#192029; --muted:#5f6a77; --line:#dde2e8;
+  --ana:#2f6fd0; --ana-soft:#e3edfb; --bruno:#c4661a; --bruno-soft:#fbeadb; --base:#5b6673; --base-soft:#e9ecf0;
+  --orphan:#a0a8b2; --bad:#c23b3b; --bad-soft:#fbe4e4; --good:#2f7d46; --good-soft:#e1f1e5; --hl:#fff4c7; --on-accent:#ffffff;
+  --term-bg:#121820; --term-fg:#d6dde6; --term-mut:#7f8a98; --term-bad:#ff8f8f; --term-good:#8fd19e; --term-warn:#f2c46d;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1217; --panel:#151a21; --panel-2:#1a2029; --fg:#e4e8ec; --muted:#8e98a4; --line:#29313b;
+  --ana:#7eaaf2; --ana-soft:#16284a; --bruno:#f0a252; --bruno-soft:#3a2614; --base:#9ba6b2; --base-soft:#242b34;
+  --orphan:#5c6570; --bad:#f07b7b; --bad-soft:#3b1a1a; --good:#7cc98d; --good-soft:#16301d; --hl:#3a3315; --on-accent:#0e1217;
+  --term-bg:#0a0e13; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1217; --panel:#151a21; --panel-2:#1a2029; --fg:#e4e8ec; --muted:#8e98a4; --line:#29313b;
+  --ana:#7eaaf2; --ana-soft:#16284a; --bruno:#f0a252; --bruno-soft:#3a2614; --base:#9ba6b2; --base-soft:#242b34;
+  --orphan:#5c6570; --bad:#f07b7b; --bad-soft:#3b1a1a; --good:#7cc98d; --good-soft:#16301d; --hl:#3a3315; --on-accent:#0e1217;
+  --term-bg:#0a0e13; color-scheme:dark}
+
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:26px 48px}
+.wrap{max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2{margin:0;line-height:1.2;text-wrap:balance}
+h1{font-size:1.65rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.12rem;font-weight:600}
+p{margin:0}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.lede{color:var(--muted);max-width:78ch}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:.84rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dot.a{background:var(--ana)}.dot.b{background:var(--bruno)}.dot.c{background:var(--base)}.dot.o{border:2px dashed var(--orphan);width:9px;height:9px}
+.lchip{font-family:var(--f-mono);font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;border:1.3px solid var(--base)}
+.lchip.cur{background:var(--base);color:var(--on-accent)}
+.lchip.rt{border-style:dashed;color:var(--muted);border-color:var(--muted)}
+
+/* tabs */
+.tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+@media (max-width:1000px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.tabs{grid-template-columns:minmax(0,1fr)}}
+.tab{font:inherit;text-align:left;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:9px;padding:10px 12px;cursor:pointer;display:flex;flex-direction:column;gap:3px}
+.tab:hover{background:var(--panel-2)}
+.tab .n{font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.tab .tt{font-weight:600;font-size:.95rem}
+.tab .d{font-size:.82rem;color:var(--muted);line-height:1.4}
+.tab[aria-selected="true"]{border-color:var(--fg);box-shadow:inset 0 0 0 1px var(--fg)}
+
+/* repos */
+.repos{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:1000px){.repos{grid-template-columns:minmax(0,1fr)}}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0;transition:box-shadow .3s,border-color .3s}
+.col.actor-ana{border-color:var(--ana);box-shadow:0 0 0 1px var(--ana)}
+.col.actor-bruno{border-color:var(--bruno);box-shadow:0 0 0 1px var(--bruno)}
+.col.actor-gitlab{border-color:var(--base);box-shadow:0 0 0 1px var(--base)}
+.col.flash-bad{box-shadow:0 0 0 3px var(--bad)!important}
+.colhead{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.colhead .nm{font-weight:600;display:flex;align-items:center;gap:8px}
+.colhead .sub{font-size:.8rem;color:var(--muted);font-family:var(--f-mono)}
+.pill{font-size:.72rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--bad-soft);color:var(--bad);text-transform:uppercase;letter-spacing:.04em;align-self:center}
+.pill[hidden]{display:none}
+.svgbox{overflow-x:auto;padding:4px 2px 6px}
+.svgbox svg{display:block;width:100%;min-width:340px;height:auto}
+
+.edge{fill:none;stroke-width:2.4;transition:opacity .45s,d .55s cubic-bezier(.2,.8,.2,1)}
+.edge.orphan{stroke:var(--orphan)!important;stroke-dasharray:4 4}
+.node{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .45s}
+.node circle{stroke:var(--panel);stroke-width:3;transition:fill .4s,stroke .4s}
+.node.orphan circle{fill:var(--panel)!important;stroke:var(--orphan);stroke-dasharray:3 3;stroke-width:2}
+.lbl{font-family:var(--f-mono);font-size:12.5px;font-weight:600;fill:var(--fg);transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .45s}
+.lbl.orphan{fill:var(--orphan)}
+.msg{font-size:11.5px;fill:var(--muted);transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .45s}
+.msg .orph{fill:var(--bad);font-weight:600}
+.chip{transition:transform .55s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.chip rect{stroke-width:1.3}
+.chip text{font-family:var(--f-mono);font-size:11px;font-weight:600}
+.chip.loc-ana rect{fill:var(--ana-soft);stroke:var(--ana)} .chip.loc-ana text{fill:var(--ana)}
+.chip.loc-bruno rect{fill:var(--bruno-soft);stroke:var(--bruno)} .chip.loc-bruno text{fill:var(--bruno)}
+.chip.loc-gitlab rect{fill:var(--base-soft);stroke:var(--base)} .chip.loc-gitlab text{fill:var(--fg)}
+.chip.loc-ana.cur rect{fill:var(--ana)} .chip.loc-bruno.cur rect{fill:var(--bruno)}
+.chip.cur text{fill:var(--on-accent)!important}
+.chip.rt rect{fill:var(--panel);stroke:var(--muted);stroke-dasharray:3 2} .chip.rt text{fill:var(--muted)}
+.chip.det rect{fill:var(--panel);stroke:var(--fg);stroke-width:1.6} .chip.det text{fill:var(--fg)}
+.chip.sp rect{fill:var(--bad-soft);stroke:var(--bad);stroke-dasharray:3 2} .chip.sp text{fill:var(--bad)}
+svg.no-anim *,.no-anim .edge{transition:none!important}
+
+.packet{position:absolute;left:0;top:0;z-index:5;font-family:var(--f-mono);font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:var(--fg);color:var(--panel);pointer-events:none;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.18);transition:transform .9s cubic-bezier(.45,0,.2,1),opacity .5s,background .3s}
+.packet.force{background:var(--bad);color:#fff}
+.packet.bad.hit{background:var(--bad);color:#fff}
+.packet.ok.hit{background:var(--good);color:var(--on-accent)}
+
+/* controls */
+.bar{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+button.b{font:inherit;font-size:.9rem;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:7px;padding:7px 14px;cursor:pointer}
+button.b:hover{background:var(--panel-2)}
+button.b.primary{background:var(--fg);color:var(--panel);border-color:var(--fg)}
+button.b:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--ana);outline-offset:2px}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.sd{width:24px;height:8px;border-radius:4px;background:var(--line);border:0;padding:0;cursor:pointer}
+.sd.done{background:var(--muted)} .sd.cur{background:var(--fg)} .sd.alt{outline:1px dashed var(--bad);outline-offset:-1px}
+.count{font-size:.82rem;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* narration */
+.narr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:12px;align-items:start}
+@media (max-width:900px){.narr{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.story{padding:16px;display:flex;flex-direction:column;gap:11px}
+.badges{display:flex;gap:6px;flex-wrap:wrap}
+.badge{font-size:.72rem;font-weight:600;letter-spacing:.05em;text-transform:uppercase;padding:3px 9px;border-radius:999px}
+.badge.ana{background:var(--ana-soft);color:var(--ana)} .badge.bruno{background:var(--bruno-soft);color:var(--bruno)}
+.badge.gitlab,.badge.both{background:var(--base-soft);color:var(--fg)} .badge.alt{background:var(--bad-soft);color:var(--bad)}
+pre.cmd{margin:0;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:9px 12px;font-family:var(--f-mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+pre.cmd .p{color:var(--muted);user-select:none}
+.txt p+p{margin-top:8px}
+.txt code{background:var(--panel-2);padding:1px 4px;border-radius:4px}
+.right{display:flex;flex-direction:column;gap:12px;min-width:0}
+.term{background:var(--term-bg);border-radius:10px;overflow:hidden}
+.term .th{font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--term-mut);padding:8px 14px;border-bottom:1px solid rgba(255,255,255,.07)}
+.term pre{margin:0;padding:10px 14px 12px;color:var(--term-fg);font-family:var(--f-mono);font-size:12px;line-height:1.55;overflow-x:auto;white-space:pre}
+.term .bad{color:var(--term-bad)} .term .mut{color:var(--term-mut)} .term .good{color:var(--term-good)} .term .warn{color:var(--term-warn)}
+.file .fh{display:flex;justify-content:space-between;gap:8px;padding:8px 14px;border-bottom:1px solid var(--line);font-size:.82rem;flex-wrap:wrap}
+.file .fh b{font-family:var(--f-mono);font-weight:600}
+.file .fh span{color:var(--muted)}
+.code{overflow-x:auto;padding:6px 0 8px;font-family:var(--f-mono);font-size:12.5px}
+.ln{display:grid;grid-template-columns:2.6em minmax(0,1fr) auto;gap:0 10px;padding:1px 14px 1px 0;white-space:pre}
+.ln .no{color:var(--muted);text-align:right;user-select:none}
+.ln .nt{font-family:var(--f-ui);font-size:.74rem;align-self:center;color:var(--muted)}
+.ln.mk{color:var(--bad);font-weight:600}
+.ln.side-a{background:var(--ana-soft)} .ln.side-b{background:var(--bruno-soft)}
+.ln.chg-a{background:var(--ana-soft)} .ln.chg-b{background:var(--bruno-soft)} .ln.chg-c{background:var(--hl)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>Ana, Bruno e o GitLab</h1>
+    <p class="lede">Duas pessoas, cada uma no seu PC, e um repositório remoto no meio. Escolha um cenário e avance passo a passo para ver o que acontece em cada um dos três repositórios. Tudo é simulado: os hashes são fictícios, mas os comandos e as mensagens são os do Git de verdade.</p>
+    <div class="legend">
+      <span><i class="dot a"></i>commit da Ana</span>
+      <span><i class="dot b"></i>commit do Bruno</span>
+      <span><i class="dot c"></i>base / feito pelo GitLab</span>
+      <span><i class="dot o"></i>órfão</span>
+      <span><b class="lchip cur">main</b> branch atual (HEAD)</span>
+      <span><b class="lchip rt">origin/main</b> onde o remoto estava no último contato</span>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Cenários"></nav>
+
+  <section class="repos" id="repos" aria-label="Repositórios"></section>
+
+  <div class="bar">
+    <button class="b" id="prev" type="button">← Anterior</button>
+    <button class="b primary" id="play" type="button">▶ Reproduzir</button>
+    <button class="b" id="next" type="button">Próximo →</button>
+    <span class="count" id="count"></span>
+    <div class="dots" id="dots"></div>
+  </div>
+
+  <div class="narr">
+    <section class="card story" aria-live="polite">
+      <div class="badges" id="badges"></div>
+      <h2 id="stitle"></h2>
+      <pre class="cmd" id="scmd"></pre>
+      <div class="txt" id="stxt"></div>
+    </section>
+    <div class="right">
+      <div class="term"><div class="th" id="thead">terminal</div><pre id="sout"></pre></div>
+      <section class="card file" id="file" hidden>
+        <div class="fh"><b id="fname"></b><span id="fwhere"></span></div>
+        <div class="code" id="fcode"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+const R=(c,r,h)=>({c,r,h:h||null});
+const NAME={a:'Ana',b:'Bruno'};
+const REJ=(why)=>`To gitlab.com:time/site.git
+ ! [rejected]        main -> main (${why})
+error: failed to push some refs to 'gitlab.com:time/site.git'
+hint: Updates were rejected because the remote contains work that you do not
+hint: have locally. This is usually caused by another repository pushing to
+hint: the same ref. You may want to first integrate the remote changes
+hint: (e.g., 'git pull ...') before pushing again.`;
+const CFG=(p,who)=>['app: loja',{t:'porta: '+p,k:who?'chg-'+who:''},'debug: false'];
+const conflict=(before,ours,theirs,after,oL,tL,oW,tW)=>[
+  ...before,
+  {t:'<<<<<<< '+oL,k:'mk',nt:'↓ versão de '+NAME[oW]},
+  ...ours.map(t=>({t,k:'side-'+oW})),
+  {t:'=======',k:'mk'},
+  ...theirs.map(t=>({t,k:'side-'+tW})),
+  {t:'>>>>>>> '+tL,k:'mk',nt:'↑ versão de '+NAME[tW]},
+  ...after];
+
+const START = {
+  ana:R('C1',{main:'C1','origin/main':'C1'},'main'),
+  bruno:R('C1',{main:'C1','origin/main':'C1'},'main'),
+  gitlab:R('C1',{main:'C1'})
+};
+
+const SC=[
+/* ------------------------------------------------------------ 1 */
+{id:'push', tt:'Push recusado', d:'Cada um mexe num arquivo diferente. O segundo push é recusado e o merge resolve sozinho.',
+ commits:{
+  C1:{m:'Projeto inicial',by:'c',row:0,p:[]},
+  A1:{m:'Ana: adiciona login.html',by:'a',row:1,p:['C1']},
+  B1:{m:'Bruno: adiciona estilo.css',by:'b',row:2,p:['C1']},
+  M1:{m:"Merge remote-tracking branch 'origin/main'",by:'b',row:3,p:['B1','A1']}},
+ steps:[
+ {who:'both',t:'Os dois clonam o projeto',cmd:'git clone git@gitlab.com:time/site.git',out:`Cloning into 'site'...
+Receiving objects: 100% (3/3), done.`,...START,
+  b:`<p>Cada um tem uma cópia completa do repositório no próprio PC. O GitLab é só mais um repositório, que os dois combinaram de usar como ponto de encontro.</p><p><code>origin/main</code> é uma anotação local: "onde o main do GitLab estava da última vez que eu falei com ele".</p>`},
+ {who:'ana',t:'Ana commita no PC dela',cmd:'git add login.html\ngit commit -m "Ana: adiciona login.html"',out:`[main a7c41e2] Ana: adiciona login.html
+ 1 file changed, 24 insertions(+)
+ create mode 100644 login.html`,ana:R('C1 A1',{main:'A1','origin/main':'C1'},'main'),
+  b:`<p>O commit A1 existe só no PC da Ana. O <code>origin/main</code> dela continua em C1, porque ela ainda não falou com o GitLab.</p>`},
+ {who:'bruno',t:'Bruno commita no PC dele, ao mesmo tempo',cmd:'git add estilo.css\ngit commit -m "Bruno: adiciona estilo.css"',out:`[main b2e8f90] Bruno: adiciona estilo.css
+ 1 file changed, 31 insertions(+)
+ create mode 100644 estilo.css`,bruno:R('C1 B1',{main:'B1','origin/main':'C1'},'main'),
+  b:`<p>Nenhum dos dois sabe do commit do outro. Até aqui não existe problema: commits locais nunca brigam entre si.</p>`},
+ {who:'ana',t:'Ana envia primeiro',cmd:'git push',flow:['ana','gitlab','push A1','ok'],out:`To gitlab.com:time/site.git
+   3f9c2d1..a7c41e2  main -> main`,ana:R('C1 A1',{main:'A1','origin/main':'A1'},'main'),gitlab:R('C1 A1',{main:'A1'}),
+  b:`<p>O GitLab aceita porque é um <strong>fast-forward</strong>: A1 descende de C1, então basta avançar o ponteiro <code>main</code> do servidor. O <code>origin/main</code> da Ana avança junto.</p>`},
+ {who:'bruno',t:'O push do Bruno é recusado',cmd:'git push',flow:['bruno','gitlab','push B1','bad'],out:REJ('fetch first'),
+  b:`<p>O <code>main</code> do GitLab aponta para A1. Para aceitar B1, o servidor teria que mover o ponteiro para um commit que não descende de A1, e o A1 da Ana sairia do main.</p><p>Um push normal nunca faz isso. Quem chega depois precisa integrar o trabalho do outro primeiro.</p>`},
+ {who:'bruno',t:'Bruno busca o que mudou',cmd:'git fetch',flow:['gitlab','bruno','A1','ok'],out:`From gitlab.com:time/site
+   3f9c2d1..a7c41e2  main       -> origin/main`,bruno:R('C1 A1@1 B1',{main:'B1','origin/main':'A1'},'main'),
+  b:`<p>O <code>fetch</code> só baixa os commits e move o <code>origin/main</code>. Ele não mexe na <code>main</code> do Bruno nem nos arquivos dele.</p><p>Agora o PC do Bruno mostra o "Y": as duas versões de main divergiram a partir de C1.</p>`},
+ {who:'bruno',t:'Merge sem conflito',cmd:'git merge origin/main\n# git pull --no-rebase faz o fetch e este merge de uma vez',out:`Merge made by the 'ort' strategy.
+ login.html | 24 ++++++++++++++++++++++++
+ 1 file changed, 24 insertions(+)
+ create mode 100644 login.html`,bruno:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'A1'},'main'),
+  b:`<p>Cada um mexeu num arquivo diferente, então o Git junta sozinho. Ele cria o commit de merge M1, que tem <strong>dois pais</strong>: B1 e A1.</p>`},
+ {who:'bruno',t:'Agora o push passa',cmd:'git push',flow:['bruno','gitlab','push M1','ok'],out:`To gitlab.com:time/site.git
+   a7c41e2..d41a7c3  main -> main`,bruno:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'M1'},'main'),gitlab:R('C1 A1@1 B1 M1',{main:'M1'}),
+  b:`<p>M1 descende de A1, que é um dos pais dele. É fast-forward de novo, e o GitLab aceita. Nada da Ana foi perdido.</p>`},
+ {who:'ana',t:'Ana atualiza',cmd:'git pull',flow:['gitlab','ana','B1 + M1','ok'],out:`Updating a7c41e2..d41a7c3
+Fast-forward
+ estilo.css | 31 +++++++++++++++++++++++++++++++
+ 1 file changed, 31 insertions(+)`,ana:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'M1'},'main'),
+  b:`<p>A Ana não tinha nada novo, então o pull é só um fast-forward: o ponteiro <code>main</code> dela anda até M1. Os três repositórios estão iguais.</p><p><strong>Resumo:</strong> push recusado não é erro grave. Ele só significa "busque e integre primeiro".</p>`}
+ ]},
+/* ------------------------------------------------------------ 2 */
+{id:'merge', tt:'Conflito com pull', d:'Os dois mudam a mesma linha. O pull para no meio e o Bruno resolve à mão.',
+ commits:{
+  C1:{m:'Projeto inicial',by:'c',row:0,p:[]},
+  A1:{m:'Ana: muda porta para 8080',by:'a',row:1,p:['C1']},
+  B1:{m:'Bruno: muda porta para 5000',by:'b',row:2,p:['C1']},
+  M1:{m:"Merge branch 'main' of gitlab.com:time/site",by:'b',row:3,p:['B1','A1']}},
+ steps:[
+ {who:'both',t:'Ponto de partida',cmd:'git clone git@gitlab.com:time/site.git',out:`Cloning into 'site'...
+Receiving objects: 100% (3/3), done.`,...START,file:{n:'config.yml',w:'igual nos três',l:CFG(3000)},
+  b:`<p>O projeto tem um <code>config.yml</code>. Ana e Bruno vão mudar a mesma linha dele, a da porta, sem combinar antes.</p>`},
+ {who:'ana',t:'Ana muda a porta para 8080',cmd:'git commit -am "Ana: muda porta para 8080"',out:`[main a7c41e2] Ana: muda porta para 8080
+ 1 file changed, 1 insertion(+), 1 deletion(-)`,ana:R('C1 A1',{main:'A1','origin/main':'C1'},'main'),file:{n:'config.yml',w:'PC da Ana',l:CFG(8080,'a')},
+  b:`<p>Commit local, como antes.</p>`},
+ {who:'bruno',t:'Bruno muda a mesma linha para 5000',cmd:'git commit -am "Bruno: muda porta para 5000"',out:`[main b2e8f90] Bruno: muda porta para 5000
+ 1 file changed, 1 insertion(+), 1 deletion(-)`,bruno:R('C1 B1',{main:'B1','origin/main':'C1'},'main'),file:{n:'config.yml',w:'PC do Bruno',l:CFG(5000,'b')},
+  b:`<p>Também local. Ninguém sabe do conflito ainda, porque ele só aparece quando alguém tenta juntar as duas versões.</p>`},
+ {who:'ana',t:'Ana envia primeiro',cmd:'git push',flow:['ana','gitlab','push A1','ok'],out:`To gitlab.com:time/site.git
+   3f9c2d1..a7c41e2  main -> main`,ana:R('C1 A1',{main:'A1','origin/main':'A1'},'main'),gitlab:R('C1 A1',{main:'A1'}),
+  b:`<p>Fast-forward, aceito. Quem envia primeiro não lida com conflito nenhum.</p>`},
+ {who:'bruno',t:'Push do Bruno recusado',cmd:'git push',flow:['bruno','gitlab','push B1','bad'],out:REJ('fetch first'),
+  b:`<p>Igual ao cenário 1. O Bruno precisa trazer o A1 antes de enviar.</p>`},
+ {who:'bruno',t:'O pull para no meio: CONFLITO',cmd:'git pull --no-rebase',flow:['gitlab','bruno','A1','ok'],st:{bruno:'merge em andamento'},
+  out:`From gitlab.com:time/site
+   3f9c2d1..a7c41e2  main       -> origin/main
+Auto-merging config.yml
+CONFLICT (content): Merge conflict in config.yml
+Automatic merge failed; fix conflicts and then commit the result.`,
+  bruno:R('C1 A1@1 B1',{main:'B1','origin/main':'A1',MERGE_HEAD:'A1'},'main'),
+  file:{n:'config.yml',w:'PC do Bruno · com conflito',l:conflict(['app: loja'],['porta: 5000'],['porta: 8080'],['debug: false'],'HEAD','a7c41e2','b','a')},
+  b:`<p>Os dois mudaram a mesma linha, e o Git não tem como escolher sozinho. Ele para o merge no meio: a <code>main</code> continua em B1, <code>MERGE_HEAD</code> marca o commit que está entrando (A1), e o arquivo recebe os marcadores.</p><p>Em cima (<code>HEAD</code>) fica a versão do Bruno; embaixo, a da Ana. O conflito existe só nos arquivos do PC do Bruno. A Ana e o GitLab nem ficam sabendo.</p><p>Por que <code>--no-rebase</code>? No Git atual, um <code>git pull</code> com branches divergentes pede que você escolha merge ou rebase. Dá para fixar com <code>git config pull.rebase false</code>.</p>`},
+ {who:'bruno',t:'Bruno resolve o arquivo',cmd:'code config.yml        # escolhe a versão final e apaga os marcadores\ngit add config.yml\ngit status',st:{bruno:'merge em andamento'},
+  out:`On branch main
+Your branch and 'origin/main' have diverged,
+and have 1 and 1 different commits each, respectively.
+
+All conflicts fixed but you are still merging.
+  (use "git commit" to conclude merge)`,
+  file:{n:'config.yml',w:'PC do Bruno · resolvido',l:CFG(8080,'c')},
+  b:`<p>Resolver é só editar o arquivo até ele ficar do jeito certo. Pode ser uma versão, a outra ou uma mistura. Aqui o Bruno conversou com a Ana e ficou 8080.</p><p><code>git add</code> marca o conflito como resolvido. Para desistir de tudo e voltar ao estado antes do pull, use <code>git merge --abort</code>.</p>`},
+ {who:'bruno',t:'O commit de merge fecha o conflito',cmd:'git commit       # aceita a mensagem padrão',out:`[main d41a7c3] Merge branch 'main' of gitlab.com:time/site`,
+  bruno:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'A1'},'main'),
+  b:`<p>M1 tem dois pais e guarda a resolução. Quem olhar o histórico depois vê que houve duas linhas de trabalho e onde elas se juntaram.</p>`},
+ {who:'bruno',t:'Push aceito',cmd:'git push',flow:['bruno','gitlab','push M1','ok'],out:`To gitlab.com:time/site.git
+   a7c41e2..d41a7c3  main -> main`,bruno:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'M1'},'main'),gitlab:R('C1 A1@1 B1 M1',{main:'M1'}),
+  b:`<p>M1 descende de A1, então é fast-forward.</p>`},
+ {who:'ana',t:'Ana recebe a resolução pronta',cmd:'git pull',flow:['gitlab','ana','B1 + M1','ok'],out:`Updating a7c41e2..d41a7c3
+Fast-forward
+ config.yml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)`,ana:R('C1 A1@1 B1 M1',{main:'M1','origin/main':'M1'},'main'),file:{n:'config.yml',w:'igual nos três',l:CFG(8080)},
+  b:`<p>A Ana não vê conflito nenhum: recebe o merge já resolvido. <strong>Quem integra por último resolve o conflito.</strong></p>`}
+ ]},
+/* ------------------------------------------------------------ 3 */
+{id:'rebase', tt:'Conflito com pull --rebase', d:'O mesmo conflito, agora resolvido com rebase. O histórico fica linear.',
+ commits:{
+  C1:{m:'Projeto inicial',by:'c',row:0,p:[]},
+  A1:{m:'Ana: muda porta para 8080',by:'a',row:1,p:['C1']},
+  B1:{m:'Bruno: muda porta para 5000',by:'b',row:2,p:['C1']},
+  B1p:{m:'Bruno: muda porta para 5000',by:'b',row:3,p:['A1']}},
+ steps:[
+ {who:'bruno',t:'Mesmo começo: push recusado',cmd:'git push',flow:['bruno','gitlab','push B1','bad'],out:REJ('fetch first'),
+  gitlab:R('C1 A1',{main:'A1'}),ana:R('C1 A1',{main:'A1','origin/main':'A1'},'main'),bruno:R('C1 B1',{main:'B1','origin/main':'C1'},'main'),
+  file:{n:'config.yml',w:'PC do Bruno',l:CFG(5000,'b')},
+  b:`<p>Igual ao cenário anterior: a Ana já enviou A1 (porta 8080), o Bruno tem B1 (porta 5000) e o push dele foi recusado. Desta vez ele integra com rebase em vez de merge.</p>`},
+ {who:'bruno',t:'pull --rebase para no conflito',cmd:'git pull --rebase',flow:['gitlab','bruno','A1','ok'],st:{bruno:'rebase em andamento'},
+  out:`From gitlab.com:time/site
+   3f9c2d1..a7c41e2  main       -> origin/main
+Auto-merging config.yml
+CONFLICT (content): Merge conflict in config.yml
+error: could not apply b2e8f90... Bruno: muda porta para 5000
+hint: Resolve all conflicts manually, mark them as resolved with
+hint: "git add/rm <conflicted_files>", then run "git rebase --continue".
+hint: You can instead skip this commit: run "git rebase --skip".
+hint: To abort and get back to the state before "git rebase", run "git rebase --abort".`,
+  bruno:R('C1 A1 B1@1',{main:'B1','origin/main':'A1'},'A1'),
+  file:{n:'config.yml',w:'PC do Bruno · com conflito',l:conflict(['app: loja'],['porta: 8080'],['porta: 5000'],['debug: false'],'HEAD','b2e8f90 (Bruno: muda porta para 5000)','a','b')},
+  b:`<p><code>pull --rebase</code> faz fetch e depois rebase. O Git solta o HEAD em A1 (a ponta do remoto) e tenta reaplicar B1 em cima. Conflito.</p><p>Repare na <strong>inversão</strong>: agora o <code>HEAD</code> (em cima) é a versão da <em>Ana</em>, porque o HEAD está na base nova. Embaixo vem o commit do Bruno sendo reaplicado. No merge do cenário 2 era o contrário.</p>`},
+ {who:'bruno',t:'Bruno resolve o arquivo',cmd:'code config.yml\ngit add config.yml\ngit status',st:{bruno:'rebase em andamento'},
+  out:`rebase in progress; onto a7c41e2
+You are currently rebasing branch 'main' on 'a7c41e2'.
+  (all conflicts fixed: run "git rebase --continue")`,
+  file:{n:'config.yml',w:'PC do Bruno · resolvido',l:CFG(5000,'c')},
+  b:`<p>Desta vez eles combinaram que fica 5000. A resolução vai virar o conteúdo do novo commit do Bruno.</p>`},
+ {who:'bruno',t:'rebase --continue: nasce B1\'',cmd:'git rebase --continue',
+  out:`[detached HEAD 6c0d9e4] Bruno: muda porta para 5000
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+Successfully rebased and updated refs/heads/main.`,
+  bruno:R('C1 A1 B1@1* B1p',{main:'B1p','origin/main':'A1',ORIG_HEAD:'B1'},'main'),
+  b:`<p>B1' é a cópia de B1 com novo pai (A1) e novo hash. A <code>main</code> do Bruno passa para ela, e o B1 original fica órfão.</p><p>O B1 só existe no PC do Bruno, porque o push foi recusado e ele nunca saiu de lá. Por isso reescrevê-lo não atrapalha ninguém.</p>`},
+ {who:'bruno',t:'Push normal, sem --force',cmd:'git push',flow:['bruno','gitlab',"push B1'",'ok'],out:`To gitlab.com:time/site.git
+   a7c41e2..6c0d9e4  main -> main`,
+  bruno:R('C1 A1 B1@1* B1p',{main:'B1p','origin/main':'B1p',ORIG_HEAD:'B1'},'main'),gitlab:R('C1 A1 B1p',{main:'B1p'}),
+  b:`<p>B1' descende de A1, então é fast-forward e o GitLab aceita. Não precisou de <code>--force</code>, porque o commit reescrito nunca tinha sido enviado.</p>`},
+ {who:'ana',t:'Ana atualiza: histórico em linha reta',cmd:'git pull',flow:['gitlab','ana',"B1'",'ok'],out:`Updating a7c41e2..6c0d9e4
+Fast-forward
+ config.yml | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)`,
+  ana:R('C1 A1 B1p',{main:'B1p','origin/main':'B1p'},'main'),file:{n:'config.yml',w:'igual nos três',l:CFG(5000)},
+  b:`<p>Compare com o cenário 2: lá ficou um commit de merge com dois pais; aqui, a linha reta C1 → A1 → B1'. As duas formas estão corretas.</p><ul style="margin:6px 0 0;padding-left:18px"><li><strong>merge</strong> preserva o que aconteceu de verdade.</li><li><strong>rebase</strong> deixa o histórico mais fácil de ler.</li></ul><p>A regra é a mesma de antes: rebase só em commits que ainda não saíram do seu PC.</p>`}
+ ]},
+/* ------------------------------------------------------------ 4 */
+{id:'force', tt:'Force push', d:'O Bruno reescreve um commit já enviado e força o push por cima do trabalho da Ana.',
+ commits:{
+  C1:{m:'Projeto inicial',by:'c',row:0,p:[]},
+  B1:{m:'Bruno: cria rota /login',by:'b',row:1,p:['C1']},
+  A1:{m:'Ana: corrige texto do botão',by:'a',row:2,p:['B1']},
+  B1p:{m:'Bruno: cria rotas /login e /logout',by:'b',row:3,lane:1,p:['C1']},
+  M1:{m:"Merge branch 'main' of gitlab.com:time/site",by:'a',row:4,p:['A1','B1p']}},
+ steps:[
+ {who:'both',t:'Todos sincronizados em B1',cmd:'git pull',out:`Already up to date.`,
+  gitlab:R('C1 B1',{main:'B1'}),ana:R('C1 B1',{main:'B1','origin/main':'B1'},'main'),bruno:R('C1 B1',{main:'B1','origin/main':'B1'},'main'),
+  b:`<p>O Bruno já enviou B1, e a Ana já puxou. Os três repositórios estão iguais.</p>`},
+ {who:'ana',t:'Ana constrói em cima de B1 e envia',cmd:'git commit -am "Ana: corrige texto do botão"\ngit push',flow:['ana','gitlab','push A1','ok'],
+  out:`[main 1d7e5b0] Ana: corrige texto do botão
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+To gitlab.com:time/site.git
+   9e1b3a2..1d7e5b0  main -> main`,
+  ana:R('C1 B1 A1',{main:'A1','origin/main':'A1'},'main'),gitlab:R('C1 B1 A1',{main:'A1'}),
+  b:`<p>O pai do A1 é o B1. A Ana usou o commit do Bruno como base, o que é normal em equipe.</p>`},
+ {who:'bruno',t:'Bruno reescreve o B1 com --amend',cmd:'git commit --amend -m "Bruno: cria rotas /login e /logout"',
+  out:`[main 6c0d9e4] Bruno: cria rotas /login e /logout
+ Date: Sat Nov 28 10:12:03 2026 -0300
+ 2 files changed, 18 insertions(+)`,
+  bruno:R('C1 B1 B1p',{main:'B1p','origin/main':'B1'},'main'),
+  b:`<p>O <code>--amend</code> não edita o B1: ele cria B1', com o mesmo pai (C1), e move a <code>main</code> para ele.</p><p>O B1 não fica órfão aqui porque o <code>origin/main</code> ainda aponta para ele. O problema é outro: o Bruno reescreveu um commit que já estava no GitLab, e que a Ana já usou como base.</p>`},
+ {who:'bruno',t:'Push recusado (o Git tentou avisar)',cmd:'git push',flow:['bruno','gitlab',"push B1'",'bad'],out:REJ('fetch first'),
+  b:`<p>B1' não descende do que está no GitLab (A1). O Bruno nem sabe que o A1 existe, porque não fez fetch.</p>`},
+ {who:'bruno',t:'git push --force apaga o A1 do remoto',cmd:'git push --force',flow:['bruno','gitlab',"push --force B1'",'force'],st:{gitlab:'A1 fora do main'},
+  out:`To gitlab.com:time/site.git
+ + 1d7e5b0...6c0d9e4 main -> main (forced update)`,
+  gitlab:R('C1 B1* A1* B1p',{main:'B1p'}),bruno:R('C1 B1* B1p',{main:'B1p','origin/main':'B1p'},'main'),
+  b:`<p>O GitLab obedece: <code>main</code> passa a apontar para B1'. O A1, commit da Ana, <strong>some do main remoto</strong> e fica órfão no servidor. O Bruno forçou sem nem ver o que estava sobrescrevendo.</p><p>Na prática o GitLab costuma impedir isso: a <code>main</code> vem como <em>branch protegida</em>, com force push bloqueado. O risco é real em branches compartilhadas sem proteção.</p>`},
+ {who:'ana',t:'O pull da Ana traz tudo de volta, duplicado',cmd:'git pull --no-rebase',flow:['gitlab','ana',"B1'",'ok'],
+  out:`From gitlab.com:time/site
+ + 1d7e5b0...6c0d9e4 main       -> origin/main  (forced update)
+Merge made by the 'ort' strategy.
+ rotas.js | 6 ++++++
+ 1 file changed, 6 insertions(+)`,
+  ana:R('C1 B1 A1 B1p M1',{main:'M1','origin/main':'B1p'},'main'),
+  b:`<p>Para a Ana, o remoto andou para trás e para o lado. O pull faz merge e cria M1, que traz de volta B1 e A1. Agora o histórico tem B1 <em>e</em> B1': a mesma mudança duas vezes.</p><p>Se ela der push, o commit que o Bruno quis apagar volta para o GitLab. Em casos piores, isso vira conflito em arquivos que ninguém mexeu de novo.</p>`},
+ {who:'bruno',alt:true,t:'E se ele tivesse usado --force-with-lease?',cmd:'git push --force-with-lease',flow:['bruno','gitlab',"push --force-with-lease",'bad'],
+  out:`To gitlab.com:time/site.git
+ ! [rejected]        main -> main (stale info)
+error: failed to push some refs to 'gitlab.com:time/site.git'`,
+  gitlab:R('C1 B1 A1',{main:'A1'}),ana:R('C1 B1 A1',{main:'A1','origin/main':'A1'},'main'),bruno:R('C1 B1 B1p',{main:'B1p','origin/main':'B1'},'main'),
+  b:`<p>Voltando ao passo 4. O <code>--force-with-lease</code> só força se o remoto ainda estiver onde o seu <code>origin/main</code> diz (B1). Como a Ana já tinha enviado A1, o push é recusado e nada se perde.</p><p>Cuidado: um <code>git fetch</code> antes atualiza o <code>origin/main</code>, e aí a proteção deixa de funcionar. O certo seria buscar, integrar o A1 (rebase) e só então forçar. O ideal é não reescrever commits já enviados.</p>`}
+ ]},
+/* ------------------------------------------------------------ 5 */
+{id:'mr', tt:'Merge request', d:'Duas branches, dois MRs. O segundo entra em conflito depois que o primeiro é aceito.',
+ commits:{
+  C1:{m:'Página inicial',by:'c',row:0,p:[]},
+  A1:{m:'Ana: título com ofertas',by:'a',row:1,lane:1,p:['C1']},
+  B1:{m:'Bruno: título com logo',by:'b',row:2,lane:2,p:['C1']},
+  MA:{m:"Merge branch 'feat-ana' into 'main'",by:'c',row:3,p:['C1','A1']},
+  MB:{m:"Merge remote-tracking branch 'origin/main' into feat-bruno",by:'b',row:4,lane:2,p:['B1','MA']},
+  MR:{m:"Merge branch 'feat-bruno' into 'main'",by:'c',row:5,p:['MA','MB']}},
+ steps:[
+ {who:'both',t:'Cada um na sua branch',cmd:'git switch -c feat-ana          # Bruno: feat-bruno\ngit commit -am "Ana: título com ofertas"\ngit push -u origin feat-ana',
+  out:`remote:
+remote: To create a merge request for feat-ana, visit:
+remote:   https://gitlab.com/time/site/-/merge_requests/new?merge_request%5Bsource_branch%5D=feat-ana
+remote:
+To gitlab.com:time/site.git
+ * [new branch]      feat-ana -> feat-ana`,
+  gitlab:R('C1 A1 B1',{main:'C1','feat-ana':'A1','feat-bruno':'B1'}),
+  ana:R('C1 A1',{main:'C1','origin/main':'C1','feat-ana':'A1','origin/feat-ana':'A1'},'feat-ana'),
+  bruno:R('C1 B1@1',{main:'C1','origin/main':'C1','feat-bruno':'B1','origin/feat-bruno':'B1'},'feat-bruno'),
+  file:{n:'index.html',w:'em C1',l:['<header>','  <h1>Loja do Bairro</h1>','</header>']},
+  b:`<p>Fluxo comum no GitLab: ninguém commita direto na main. Cada um cria uma branch, envia e abre um merge request (MR).</p><p>Os dois mudaram a mesma linha <code>&lt;h1&gt;</code> do <code>index.html</code>, mas em branches separadas. Por enquanto não há conflito nenhum.</p>`},
+ {who:'gitlab',t:'MR da Ana é aceito',cmd:'# GitLab · MR !12 · feat-ana → main\n# botão "Merge"  (☑ Delete source branch)',thead:'GitLab · navegador',
+  out:`!12  Ana: título com ofertas
+Merged · Changes merged into main with e5b0c17.
+The source branch has been deleted.`,
+  gitlab:R('C1 A1 B1 MA',{main:'MA','feat-bruno':'B1'}),
+  b:`<p>O próprio GitLab cria o commit de merge MA no servidor. A <code>main</code> do remoto anda, e a branch <code>feat-ana</code> é apagada lá.</p><p>Os PCs da Ana e do Bruno não sabem de nada: eles só mudam quando alguém roda fetch ou pull.</p>`},
+ {who:'gitlab',t:'MR do Bruno: bloqueado por conflito',cmd:'# GitLab · MR !13 · feat-bruno → main',thead:'GitLab · navegador',st:{gitlab:'MR !13 com conflito'},
+  out:`!13  Bruno: título com logo
+Merge blocked: merge conflicts must be resolved.
+1 conflict in index.html
+[ Resolve locally ]  [ Resolve conflicts ]`,
+  b:`<p>O GitLab faz um merge de teste e encontra conflito: <code>feat-bruno</code> e a <code>main</code> nova mudaram a mesma linha.</p><p>Dá para resolver no editor web do GitLab, mas o caminho clássico é resolver no PC, trazendo a main para dentro da branch.</p>`},
+ {who:'bruno',t:'Bruno busca a main nova',cmd:'git fetch',flow:['gitlab','bruno','A1 + MA','ok'],
+  out:`From gitlab.com:time/site
+   3f9c2d1..e5b0c17  main       -> origin/main`,
+  bruno:R('C1 A1 B1 MA',{main:'C1','origin/main':'MA','feat-bruno':'B1','origin/feat-bruno':'B1'},'feat-bruno'),
+  b:`<p>O <code>origin/main</code> do Bruno agora aponta para MA. A <code>main</code> local dele continua em C1, porque ninguém mexeu nela, e ele nem precisa dela.</p>`},
+ {who:'bruno',t:'Traz a main para a branch: CONFLITO',cmd:'git merge origin/main',st:{bruno:'merge em andamento'},
+  out:`Auto-merging index.html
+CONFLICT (content): Merge conflict in index.html
+Automatic merge failed; fix conflicts and then commit the result.`,
+  bruno:R('C1 A1 B1 MA',{main:'C1','origin/main':'MA','feat-bruno':'B1','origin/feat-bruno':'B1',MERGE_HEAD:'MA'},'feat-bruno'),
+  file:{n:'index.html',w:'PC do Bruno · com conflito',l:conflict(['<header>'],['  <h1>Loja do Bairro <img src="logo.svg" alt=""></h1>'],['  <h1>Loja do Bairro · Ofertas da semana</h1>'],['</header>'],'HEAD','origin/main','b','a')},
+  b:`<p>O mesmo conflito que o GitLab detectou, agora no PC do Bruno, onde ele pode resolver com calma.</p>`},
+ {who:'bruno',t:'Resolve juntando as duas ideias',cmd:'code index.html\ngit add index.html\ngit commit',
+  out:`[feat-bruno 8a3f1d6] Merge remote-tracking branch 'origin/main' into feat-bruno`,
+  bruno:R('C1 A1 B1 MA MB',{main:'C1','origin/main':'MA','feat-bruno':'MB','origin/feat-bruno':'B1'},'feat-bruno'),
+  file:{n:'index.html',w:'PC do Bruno · resolvido',l:['<header>',{t:'  <h1>Loja do Bairro · Ofertas da semana <img src="logo.svg" alt=""></h1>',k:'chg-c'},'</header>']},
+  b:`<p>Desta vez a resolução fica com as duas mudanças: o texto da Ana e o logo do Bruno. O commit MB tem dois pais, B1 e MA, e assim a <code>feat-bruno</code> passa a conter a main atual.</p>`},
+ {who:'bruno',t:'Push da branch: o MR destrava',cmd:'git push',flow:['bruno','gitlab','push MB','ok'],
+  out:`To gitlab.com:time/site.git
+   b2e8f90..8a3f1d6  feat-bruno -> feat-bruno`,
+  bruno:R('C1 A1 B1 MA MB',{main:'C1','origin/main':'MA','feat-bruno':'MB','origin/feat-bruno':'MB'},'feat-bruno'),
+  gitlab:R('C1 A1 B1 MA MB',{main:'MA','feat-bruno':'MB'}),
+  b:`<p>É um push normal, porque MB descende de B1. O MR !13 se atualiza sozinho e o conflito some: a branch já contém a main com a resolução.</p>`},
+ {who:'gitlab',t:'MR do Bruno é aceito',cmd:'# GitLab · MR !13 · feat-bruno → main\n# botão "Merge"',thead:'GitLab · navegador',
+  out:`!13  Bruno: título com logo
+Merged · Changes merged into main with 0c9d2e8.
+The source branch has been deleted.`,
+  gitlab:R('C1 A1 B1 MA MB MR',{main:'MR'}),
+  b:`<p>Pronto. Para atualizar os PCs, os dois rodam <code>git switch main</code> e <code>git pull</code>. Para limpar as branches antigas: <code>git fetch --prune</code> e <code>git branch -d feat-...</code>.</p><p>Uma alternativa ao merge da main seria <code>git rebase origin/main</code> na feat-bruno, seguido de <code>git push --force-with-lease</code>. Isso vale porque a branch é só dele, e o MR fica com histórico linear.</p>`}
+ ]}
+];
+
+/* ================= engine ================= */
+const REPOS=['ana','gitlab','bruno'];
+const RINFO={ana:{nm:'PC da Ana',cls:'ana'},gitlab:{nm:'GitLab',cls:'gitlab'},bruno:{nm:'PC do Bruno',cls:'bruno'}};
+const NS='http://www.w3.org/2000/svg';
+const W=440, ROWH=40, PADY=14, IDX=96, CHIPX=134;
+const LX=l=>20+l*24;
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+const lab=id=>id.replace(/(\d)p$/,"$1'");
+const COL={a:'var(--ana)',b:'var(--bruno)',c:'var(--base)'};
+const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const HASH={C1:'3f9c2d1'};
+
+let sc, si=0, i=0, timer=null, dom={};
+
+function parseC(str){const o={};str.split(/\s+/).filter(Boolean).forEach(tok=>{const orphan=tok.endsWith('*');tok=tok.replace('*','');const [id,l]=tok.split('@');o[id]={orphan,lane:l!=null?+l:null};});return o;}
+
+function buildScenario(k){
+  stop(); si=k; sc=SC[k]; i=0;
+  sc.nrows=Math.max(...Object.values(sc.commits).map(c=>c.row))+1;
+  sc.states=[]; let prev=null;
+  sc.steps.forEach((s,n)=>{const cur={};REPOS.forEach(r=>{const src=s[r]||prev[r];cur[r]=s[r]?{nodes:parseC(src.c),r:src.r,h:src.h}:prev[r];});sc.states.push(cur);prev=cur;});
+  // DOM
+  const repos=document.getElementById('repos'); repos.innerHTML=''; dom={};
+  const H=PADY*2+sc.nrows*ROWH;
+  REPOS.forEach(r=>{
+    const col=document.createElement('div'); col.className='col'; col.dataset.repo=r;
+    col.innerHTML=`<div class="colhead"><div><div class="nm"><i class="dot ${r==='ana'?'a':r==='bruno'?'b':'c'}"></i>${RINFO[r].nm}</div><div class="sub"></div></div><span class="pill" hidden></span></div><div class="svgbox"></div>`;
+    repos.appendChild(col);
+    const svg=el('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':'Grafo de commits: '+RINFO[r].nm});
+    svg.classList.add('no-anim');
+    col.querySelector('.svgbox').appendChild(svg);
+    const gE=el('g',{},svg), gN=el('g',{},svg), gL=el('g',{},svg), gC=el('g',{},svg);
+    const D={col,svg,gC,nodes:{},edges:{},chips:{}};
+    for(const id in sc.commits){
+      const c=sc.commits[id];
+      c.p.forEach((p,pi)=>{D.edges[id+'>'+p]=el('path',{class:'edge',stroke:pi===0?COL[c.by]:COL[sc.commits[p].by]},gE);});
+      const n=el('g',{class:'node'},gN); el('circle',{r:7,cx:0,cy:0,fill:COL[c.by]},n); el('title',{},n).textContent=lab(id)+' · '+c.m;
+      const l=el('text',{class:'lbl',x:0,y:4},gL); l.textContent=lab(id);
+      const m=el('text',{class:'msg',x:0,y:4},gL); const ms=el('tspan',{},m); const mo=el('tspan',{class:'orph'},m);
+      D.nodes[id]={n,l,m,ms,mo};
+    }
+    dom[r]=D;
+  });
+  // tabs + dots
+  document.querySelectorAll('.tab').forEach((t,n)=>t.setAttribute('aria-selected',n===k?'true':'false'));
+  const dots=document.getElementById('dots'); dots.innerHTML='';
+  sc.steps.forEach((s,n)=>{const d=document.createElement('button');d.type='button';d.className='sd'+(s.alt?' alt':'');d.title=s.t;d.setAttribute('aria-label',`Passo ${n+1}: ${s.t}`);d.onclick=()=>{stop();go(n);};dots.appendChild(d);});
+  try{ if(location.hash.slice(1)!==sc.id) history.replaceState(null,'','#'+sc.id); }catch(e){}
+  render(-1);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>REPOS.forEach(r=>dom[r].svg.classList.remove('no-anim'))));
+}
+
+const laneOf=(id,r,st)=>{const n=st.nodes[id];if(n&&n.lane!=null)return n.lane;const c=sc.commits[id];return typeof c.lane==='object'?(c.lane[r]||0):(c.lane||0);};
+const Y=row=>PADY+(sc.nrows-1-row)*ROWH+ROWH/2;
+function edgeD(x1,y1,x2,y2){
+  if(x1===x2) return `M${x1} ${y1} L${x1} ${y1} C${x1} ${y1} ${x2} ${y1} ${x2} ${y1} L${x2} ${y2}`;
+  if(x2<x1) return `M${x1} ${y1} L${x1} ${y2-ROWH} C${x1} ${y2-ROWH*.4} ${x2} ${y2-ROWH*.6} ${x2} ${y2} L${x2} ${y2}`;
+  return `M${x1} ${y1} L${x1} ${y1} C${x1} ${y1+ROWH*.6} ${x2} ${y1+ROWH*.4} ${x2} ${y1+ROWH} L${x2} ${y2}`;
+}
+const refCat=n=>n==='HEAD'?0:n.startsWith('origin/')?2:(n==='MERGE_HEAD'||n==='ORIG_HEAD')?3:1;
+
+function renderRepo(r){
+  const st=sc.states[i][r], D=dom[r], pos={};
+  for(const id in sc.commits){
+    const c=sc.commits[id], n=st.nodes[id], E=D.nodes[id];
+    const x=LX(laneOf(id,r,st)), y=Y(c.row); pos[id]={x,y};
+    const vis=!!n, orph=vis&&n.orphan;
+    E.n.style.transform=`translate(${x}px,${y}px)`; E.n.style.opacity=vis?1:0; E.n.classList.toggle('orphan',orph);
+    E.l.style.transform=`translate(${IDX}px,${y}px)`; E.l.style.opacity=vis?1:0; E.l.classList.toggle('orphan',orph);
+    E.m.style.opacity=vis?1:0;
+  }
+  for(const key in D.edges){
+    const [a,b]=key.split('>'), na=st.nodes[a], nb=st.nodes[b], e=D.edges[key];
+    const vis=na&&nb; const d=edgeD(pos[a].x,pos[a].y,pos[b].x,pos[b].y);
+    e.setAttribute('d',d); e.style.d=`path("${d}")`;
+    e.style.opacity=vis?1:0; e.classList.toggle('orphan',!!(vis&&na.orphan));
+  }
+  // chips
+  const refs=Object.assign({},st.r); if(st.h&&sc.commits[st.h]) refs.HEAD=st.h;
+  const at={};
+  Object.keys(refs).sort((x,y)=>refCat(x)-refCat(y)).forEach(n=>{(at[refs[n]]=at[refs[n]]||[]).push(n);});
+  const used=new Set();
+  for(const id in sc.commits){
+    const E=D.nodes[id], n=st.nodes[id]; let x=CHIPX;
+    (at[id]||[]).forEach(name=>{
+      used.add(name);
+      let ch=D.chips[name];
+      if(!ch){const g=el('g',{class:'chip'},D.gC);const rect=el('rect',{x:0,y:0,height:20,rx:4},g);const t=el('text',{x:7,y:14},g);t.textContent=name;g.style.transform=`translate(${x}px,${pos[id].y-10}px)`;g.style.opacity=0;ch=D.chips[name]={g,rect,t};void g.getBoundingClientRect();}
+      const cat=refCat(name);
+      ch.g.setAttribute('class','chip '+(cat===0?'det':cat===2?'rt':cat===3?'sp':'loc-'+r+(st.h===name?' cur':'')));
+      let w; try{w=ch.t.getComputedTextLength()+14;}catch(e){w=0;} if(!w||w<16) w=name.length*6.7+14;
+      ch.rect.setAttribute('width',w);
+      ch.g.style.transform=`translate(${x}px,${pos[id].y-10}px)`; ch.g.style.opacity=1;
+      x+=w+5;
+    });
+    const room=W-x-6, chars=Math.floor(room/6.1);
+    const orphTxt = n&&n.orphan ? (r==='gitlab'?'órfão no servidor':'órfão') : '';
+    let msg=sc.commits[id].m;
+    if(orphTxt){ E.ms.textContent=''; E.mo.textContent=orphTxt; }
+    else { E.mo.textContent=''; E.ms.textContent = chars<6?'':(msg.length>chars?msg.slice(0,chars-1)+'…':msg); }
+    E.m.style.transform=`translate(${x+(at[id]?2:0)}px,${pos[id].y}px)`;
+  }
+  for(const name in D.chips) if(!used.has(name)) D.chips[name].g.style.opacity=0;
+  // header
+  const s=sc.steps[i];
+  D.col.classList.remove('actor-ana','actor-bruno','actor-gitlab');
+  if(s.who===r||(s.who==='both'&&r!=='gitlab')) D.col.classList.add('actor-'+r);
+  const sub=D.col.querySelector('.sub');
+  sub.textContent = r==='gitlab' ? 'gitlab.com/time/site' : (st.h&&sc.commits[st.h] ? `HEAD solto em ${lab(st.h)}` : `~/site · na branch ${st.h}`);
+  const pill=D.col.querySelector('.pill'); const ps=s.st&&s.st[r];
+  pill.hidden=!ps; pill.textContent=ps||'';
+}
+
+function render(prev){
+  REPOS.forEach(renderRepo);
+  const s=sc.steps[i];
+  const who={ana:['ana','Ana'],bruno:['bruno','Bruno'],gitlab:['gitlab','GitLab'],both:['both','Ana e Bruno']}[s.who];
+  document.getElementById('badges').innerHTML=`<span class="badge ${who[0]}">${who[1]}</span>`+(s.alt?'<span class="badge alt">E se...</span>':'');
+  document.getElementById('stitle').textContent=s.t;
+  document.getElementById('scmd').innerHTML=s.cmd.split('\n').map(l=>l.trim().startsWith('#')?`<span class="p">${esc(l)}</span>`:`<span class="p">$ </span>${esc(l)}`).join('\n');
+  document.getElementById('stxt').innerHTML=s.b;
+  document.getElementById('thead').textContent=s.thead||('terminal · '+(s.who==='both'?'Ana e Bruno':s.who==='ana'?'PC da Ana':s.who==='bruno'?'PC do Bruno':'GitLab'));
+  document.getElementById('sout').innerHTML=s.out.split('\n').map(l=>{
+    const e=esc(l);
+    if(/^\s*!|^error|^fatal|CONFLICT|blocked|could not apply|\(stale info\)|forced update/.test(l)) return `<span class="bad">${e}</span>`;
+    if(/^hint:|^remote:|^\s+\(/.test(l)) return `<span class="mut">${e}</span>`;
+    if(/Fast-forward|Successfully|Merged|All conflicts fixed|all conflicts fixed/.test(l)) return `<span class="good">${e}</span>`;
+    return e;
+  }).join('\n');
+  const f=s.file, fe=document.getElementById('file');
+  if(f){
+    fe.hidden=false;
+    document.getElementById('fname').textContent=f.n; document.getElementById('fwhere').textContent=f.w;
+    document.getElementById('fcode').innerHTML=f.l.map((ln,k)=>{const o=typeof ln==='string'?{t:ln}:ln;return `<div class="ln ${o.k||''}"><span class="no">${k+1}</span><span>${esc(o.t)}</span><span class="nt">${o.nt?esc(o.nt):''}</span></div>`;}).join('');
+  } else fe.hidden=true;
+  document.getElementById('count').textContent=`Passo ${i+1} de ${sc.steps.length}`;
+  document.getElementById('prev').disabled=i===0;
+  document.getElementById('next').disabled=i===sc.steps.length-1;
+  document.querySelectorAll('.sd').forEach((d,k)=>{d.classList.toggle('cur',k===i);d.classList.toggle('done',k<i);});
+  if(s.flow && prev===i-1) sendPacket(s.flow);
+}
+
+function sendPacket([from,to,label,kind]){
+  const box=document.getElementById('repos');
+  const B=box.getBoundingClientRect();
+  const a=dom[from].col.querySelector('.colhead').getBoundingClientRect(), b=dom[to].col.querySelector('.colhead').getBoundingClientRect();
+  const p=document.createElement('div'); p.className='packet '+kind; p.textContent=label; box.appendChild(p);
+  const pw=p.offsetWidth, ph=p.offsetHeight;
+  const ax=a.left-B.left+a.width/2-pw/2, ay=a.top-B.top+a.height+6, bx=b.left-B.left+b.width/2-pw/2, by=b.top-B.top+b.height+6;
+  p.style.transition='none'; p.style.transform=`translate(${ax}px,${ay}px)`; void p.offsetWidth; p.style.transition='';
+  requestAnimationFrame(()=>{p.style.transform=`translate(${bx}px,${by}px)`;});
+  setTimeout(()=>{
+    p.classList.add('hit');
+    if(kind==='bad'){p.textContent='✕ recusado';dom[to].col.classList.add('flash-bad');setTimeout(()=>dom[to].col.classList.remove('flash-bad'),900);}
+    else if(kind==='ok'){p.textContent='✓ '+label;}
+  },950);
+  setTimeout(()=>{p.style.opacity=0;},2000);
+  setTimeout(()=>p.remove(),2600);
+}
+
+function go(k){ if(k<0||k>=sc.steps.length) return; const prev=i; i=k; render(prev); }
+function stop(){ if(timer){clearInterval(timer);timer=null;} const b=document.getElementById('play'); if(b) b.textContent='▶ Reproduzir'; }
+document.getElementById('prev').onclick=()=>{stop();go(i-1);};
+document.getElementById('next').onclick=()=>{stop();go(i+1);};
+document.getElementById('play').onclick=()=>{
+  if(timer){stop();return;}
+  if(i===sc.steps.length-1) go(0);
+  document.getElementById('play').textContent='❚❚ Pausar';
+  timer=setInterval(()=>{ if(i>=sc.steps.length-1){stop();return;} go(i+1); },4200);
+};
+document.addEventListener('keydown',e=>{ if(e.target.closest&&e.target.closest('input,textarea')) return; if(e.key==='ArrowRight'){stop();go(i+1);} if(e.key==='ArrowLeft'){stop();go(i-1);} });
+
+const tabs=document.getElementById('tabs');
+SC.forEach((s,k)=>{const b=document.createElement('button');b.type='button';b.className='tab';b.setAttribute('role','tab');b.innerHTML=`<span class="n">Cenário ${k+1}</span><span class="tt">${esc(s.tt)}</span><span class="d">${esc(s.d)}</span>`;b.onclick=()=>buildScenario(k);tabs.appendChild(b);});
+
+function fromHash(){ const h=location.hash.slice(1); const k=SC.findIndex(s=>s.id===h); return k<0?0:k; }
+window.addEventListener('hashchange',()=>{const k=fromHash(); if(k!==si) buildScenario(k);});
+buildScenario(fromHash());
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{REPOS.forEach(r=>dom[r].svg.classList.add('no-anim'));render(-1);requestAnimationFrame(()=>REPOS.forEach(r=>dom[r].svg.classList.remove('no-anim')));});
+})();
+</script>

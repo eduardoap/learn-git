@@ -1,0 +1,10 @@
+# Overlay para o Kubernetes do Docker Desktop.
+# Aplicado por scripts/k8s.sh, que também builda e carrega a imagem.
+# O acesso é por port-forward (scripts/k8s.sh open), que funciona tanto no
+# modo kubeadm quanto no modo kind do Docker Desktop.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: git-colab
+resources:
+  - namespace.yaml
+  - ../../base

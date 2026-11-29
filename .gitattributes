@@ -1,0 +1,4 @@
+# Linux nos containers: mantém LF no repositório e na cópia de trabalho
+* text=auto eol=lf
+*.png binary
+*.svg text eol=lf

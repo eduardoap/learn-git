@@ -1,0 +1,64 @@
+{
+  // Tudo roda dentro do Docker Desktop. Ctrl+Shift+P > "Tasks: Run Task".
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "dev: servidor (Compose)",
+      "type": "shell",
+      "command": "docker compose up dev",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "test: watch",
+      "type": "shell",
+      "command": "docker compose run --rm test",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "test: uma vez",
+      "type": "shell",
+      "command": "docker compose run --rm dev npm test",
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": []
+    },
+    {
+      "label": "test: golden (motor × Git real)",
+      "type": "shell",
+      "command": "docker compose run --rm dev npm run golden",
+      "problemMatcher": []
+    },
+    {
+      "label": "check: typecheck + lint + format + testes",
+      "type": "shell",
+      "command": "docker compose run --rm dev npm run check",
+      "problemMatcher": []
+    },
+    {
+      "label": "deps: npm install",
+      "type": "shell",
+      "command": "docker compose run --rm dev npm install",
+      "problemMatcher": []
+    },
+    {
+      "label": "k8s: build + deploy",
+      "type": "shell",
+      "command": "bash scripts/k8s.sh up",
+      "problemMatcher": []
+    },
+    {
+      "label": "k8s: abrir (port-forward 8080)",
+      "type": "shell",
+      "command": "bash scripts/k8s.sh open",
+      "isBackground": true,
+      "problemMatcher": []
+    },
+    {
+      "label": "k8s: remover",
+      "type": "shell",
+      "command": "bash scripts/k8s.sh down",
+      "problemMatcher": []
+    }
+  ]
+}

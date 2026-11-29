@@ -1,0 +1,35 @@
+# Desenvolvimento local. Nada é instalado no Windows: Node e dependências vivem no container.
+#   docker compose up dev                  -> servidor Vite em http://localhost:5173 (hot reload)
+#   docker compose run --rm dev npm test   -> qualquer comando npm dentro do container
+#   docker compose up test                 -> testes em modo watch
+name: git-colab
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: docker/Dockerfile
+    target: dev
+  image: git-colab-dev:latest
+  working_dir: /app
+  volumes:
+    - .:/app
+    # node_modules fica num volume Linux: mais rápido que a montagem do Windows
+    # e evita misturar binários nativos de plataformas diferentes
+    - node_modules:/app/node_modules
+  environment:
+    CHOKIDAR_USEPOLLING: 'true'
+
+services:
+  dev:
+    <<: *app
+    ports:
+      - '5173:5173'
+    command: ['npm', 'run', 'dev', '--', '--host', '0.0.0.0']
+
+  test:
+    <<: *app
+    profiles: ['test']
+    command: ['npm', 'run', 'test:watch']
+
+volumes:
+  node_modules:

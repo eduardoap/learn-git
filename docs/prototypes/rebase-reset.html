@@ -1,0 +1,516 @@
+<title>Rebase e reset no learn-git</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: ferramenta de duas colunas — grafo de commits à esquerda, narração/ponteiros/reflog à direita; empilha no celular */
+:root{
+  --bg:#f3f5f7; --panel:#ffffff; --panel-2:#f8f9fb; --fg:#192029; --muted:#5f6a77; --line:#dde2e8;
+  --master:#0d8486; --master-soft:#dff3f2; --feature:#b86d12; --feature-soft:#fbeedb;
+  --orphan:#9aa3ae; --sim:#b13f68; --sim-soft:#fbe6ee; --real:#2f6f3e; --real-soft:#e3f2e6;
+  --hl:#fff4c7;
+  --f-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0e1217; --panel:#151a21; --panel-2:#1a2029; --fg:#e4e8ec; --muted:#8e98a4; --line:#29313b;
+  --master:#3fc4bf; --master-soft:#123634; --feature:#efa547; --feature-soft:#3a2a12;
+  --orphan:#5f6873; --sim:#ec7ea2; --sim-soft:#3a1a26; --real:#7cc98d; --real-soft:#16301d;
+  --hl:#3a3315; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1217; --panel:#151a21; --panel-2:#1a2029; --fg:#e4e8ec; --muted:#8e98a4; --line:#29313b;
+  --master:#3fc4bf; --master-soft:#123634; --feature:#efa547; --feature-soft:#3a2a12;
+  --orphan:#5f6873; --sim:#ec7ea2; --sim-soft:#3a1a26; --real:#7cc98d; --real-soft:#16301d;
+  --hl:#3a3315; color-scheme:dark}
+
+html,body{background:var(--bg);color:var(--fg)}
+body{font-family:var(--f-ui);font-size:15px;line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:28px 48px}
+.wrap{max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:22px}
+h1,h2,h3{margin:0;text-wrap:balance;line-height:1.2}
+h1{font-size:1.7rem;font-weight:700;letter-spacing:-.01em}
+h2{font-size:1.15rem;font-weight:600}
+p{margin:0}
+code,.mono{font-family:var(--f-mono);font-size:.88em}
+.lede{color:var(--muted);max-width:70ch}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.85rem;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dot.m{background:var(--master)} .dot.f{background:var(--feature)} .dot.o{border:2px dashed var(--orphan);width:9px;height:9px}
+
+.grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;min-width:0}
+.graph-card{display:flex;flex-direction:column}
+.graph-scroll{overflow-x:auto;padding:6px 4px 0}
+svg#g{display:block;width:100%;min-width:640px;height:auto}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.card-head .t{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+
+/* svg */
+.edge{fill:none;stroke-width:2.5;transition:opacity .45s, stroke .45s}
+.edge.orphan{stroke:var(--orphan)!important;stroke-dasharray:5 5}
+.node{transition:opacity .45s, transform .45s;transform-box:fill-box;transform-origin:center}
+.node circle{stroke:var(--panel);stroke-width:3;transition:fill .45s,stroke .45s}
+.node.orphan circle{fill:var(--panel)!important;stroke:var(--orphan);stroke-dasharray:4 3;stroke-width:2.2}
+.node.gone{transform:scale(.2)}
+.rowtext{transition:opacity .45s}
+.rowtext .h{font-family:var(--f-mono);font-size:12.5px;font-weight:600;fill:var(--fg)}
+.rowtext .msg{font-size:13px;fill:var(--fg)}
+.rowtext .tag{font-size:11.5px;fill:var(--muted)}
+.rowtext .tag.orph{fill:var(--sim);font-weight:600}
+.rowtext.orphan .h,.rowtext.orphan .msg{fill:var(--orphan)}
+.rowtext.gone .msg{text-decoration:line-through}
+.conn{stroke:var(--line);stroke-width:1.5;stroke-dasharray:2 3;transition:opacity .4s}
+.chip{transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .35s}
+.chip rect{stroke-width:1.4}
+.chip text{font-family:var(--f-mono);font-size:11.5px;font-weight:600}
+.chip.master rect{fill:var(--master-soft);stroke:var(--master)} .chip.master text{fill:var(--master)}
+.chip.feature rect{fill:var(--feature-soft);stroke:var(--feature)} .chip.feature text{fill:var(--feature)}
+.chip.head rect{fill:var(--panel);stroke:var(--fg)} .chip.head text{fill:var(--fg)}
+.chip.orig rect{fill:var(--panel);stroke:var(--muted);stroke-dasharray:3 2} .chip.orig text{fill:var(--muted)}
+.sel{fill:none;stroke:var(--fg);stroke-width:1.6;transition:transform .45s cubic-bezier(.2,.8,.2,1),opacity .3s}
+.hit{fill:transparent;cursor:pointer}
+.hit:hover{fill:var(--panel-2)}
+.ghost{fill:var(--feature);opacity:.85;transition:transform .75s cubic-bezier(.4,0,.2,1)}
+.trail{fill:none;stroke:var(--feature);stroke-width:1.6;stroke-dasharray:3 4;opacity:.7;transition:opacity .6s}
+svg.no-anim *{transition:none!important}
+
+/* inspector */
+.insp{border-top:1px solid var(--line);padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.insp .t{font-size:.78rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600}
+.obj{overflow-x:auto}
+.obj table{border-collapse:collapse;font-family:var(--f-mono);font-size:12.5px;min-width:100%}
+.obj th,.obj td{text-align:left;padding:4px 12px 4px 0;vertical-align:top;white-space:nowrap}
+.obj th{color:var(--muted);font-weight:400}
+.obj thead th{color:var(--fg);font-weight:600;border-bottom:1px solid var(--line);padding-bottom:6px}
+.obj td.diff{background:var(--hl);border-radius:3px;padding-left:5px}
+.obj td.msgc{white-space:normal;font-family:var(--f-ui);font-size:13px}
+.insp .note{font-size:.88rem;color:var(--muted)}
+
+/* side panel */
+.side{display:flex;flex-direction:column;gap:16px}
+.story{padding:16px;display:flex;flex-direction:column;gap:12px}
+.meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.count{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.badge{font-size:.74rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px}
+.badge.real{background:var(--real-soft);color:var(--real)}
+.badge.now{background:var(--feature-soft);color:var(--feature)}
+.badge.sim{background:var(--sim-soft);color:var(--sim)}
+pre.cmd{margin:0;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:10px 12px;font-family:var(--f-mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word}
+pre.cmd .p{color:var(--muted);user-select:none}
+.body p+p{margin-top:8px}
+.body code{background:var(--panel-2);padding:1px 4px;border-radius:4px}
+.controls{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-size:.9rem;font-weight:500;border:1px solid var(--line);background:var(--panel);color:var(--fg);border-radius:7px;padding:7px 14px;cursor:pointer}
+button:hover{background:var(--panel-2)}
+button.primary{background:var(--fg);color:var(--panel);border-color:var(--fg)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,.stepdot:focus-visible{outline:2px solid var(--feature);outline-offset:2px}
+.dots{display:flex;gap:5px;flex-wrap:wrap}
+.stepdot{width:26px;height:8px;border-radius:4px;background:var(--line);border:0;padding:0;cursor:pointer}
+.stepdot.sim{background:var(--sim-soft);outline:1px dashed var(--sim);outline-offset:-1px}
+.stepdot.done{background:var(--muted)}
+.stepdot.cur{background:var(--feature)}
+
+.ptrs{padding:4px 16px 12px}
+.ptrs table{width:100%;border-collapse:collapse;font-size:.9rem}
+.ptrs td{padding:6px 0;border-bottom:1px solid var(--line)}
+.ptrs tr:last-child td{border-bottom:0}
+.ptrs td:last-child{text-align:right;font-family:var(--f-mono);font-size:12.5px}
+.ptrs .chg{background:var(--hl);border-radius:3px;padding:1px 5px}
+.ptrs .none{color:var(--muted)}
+
+.reflog{max-height:300px;overflow:auto;padding:6px 0 8px}
+.rl{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:0 10px;padding:4px 16px;font-family:var(--f-mono);font-size:12px;align-items:baseline}
+.rl .h{color:var(--feature);font-weight:600}
+.rl .n{color:var(--muted)}
+.rl .d{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rl.new{background:var(--hl)}
+.rl.sim .h{color:var(--sim)}
+.rl.exp{opacity:.55}.rl.exp .d,.rl.exp .h{text-decoration:line-through}
+.rl-empty{padding:8px 16px;color:var(--muted);font-size:.88rem}
+
+/* lista ligada */
+.ll{padding:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px 28px}
+@media (max-width:820px){.ll{grid-template-columns:minmax(0,1fr)}}
+.ll h2{grid-column:1/-1}
+.ll pre{margin:0;overflow-x:auto;background:var(--panel-2);border:1px solid var(--line);border-radius:7px;padding:12px 14px;font-family:var(--f-mono);font-size:12.5px;line-height:1.6}
+.ll pre .c{color:var(--muted)}
+.ll ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;max-width:62ch}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>Rebase e reset no <span class="mono" style="font-size:.9em">learn-git</span></h1>
+    <p class="lede">A história real do seu repositório, montada a partir do <code>git reflog</code> e do <code>git cat-file</code>. Avance passo a passo para ver os ponteiros se moverem, os commits sendo copiados pelo rebase e quais ficam órfãos. Os dois últimos passos são simulação: o que aconteceria se você rodasse <code>reset --hard</code> e o tempo passasse.</p>
+    <div class="legend">
+      <span><i class="dot m"></i>commit da master</span>
+      <span><i class="dot f"></i>commit da feature</span>
+      <span><i class="dot o"></i>órfão (nenhuma branch chega nele)</span>
+      <span>Clique num commit para ver o objeto por dentro</span>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card graph-card" aria-label="Grafo de commits">
+      <div class="card-head"><span class="t">Grafo · mais novo no topo</span><span class="count" id="graphNote"></span></div>
+      <div class="graph-scroll"><svg id="g" role="img" aria-label="Grafo de commits animado"></svg></div>
+      <div class="insp">
+        <span class="t" id="inspTitle">Por dentro do commit</span>
+        <div class="obj" id="obj"></div>
+        <p class="note" id="inspNote"></p>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="card story" aria-live="polite">
+        <div class="meta"><span class="count" id="count"></span><span class="badge" id="badge"></span></div>
+        <h2 id="stitle"></h2>
+        <pre class="cmd" id="scmd"></pre>
+        <div class="body" id="sbody"></div>
+        <div class="controls">
+          <button id="prev" type="button">← Anterior</button>
+          <button id="play" type="button" class="primary">▶ Reproduzir</button>
+          <button id="next" type="button">Próximo →</button>
+        </div>
+        <div class="dots" id="dots" aria-label="Passos"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span class="t">Ponteiros</span><span class="count">o que é branch, de fato</span></div>
+        <div class="ptrs"><table id="ptrs"></table></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head"><span class="t">git reflog</span><span class="count" id="rlcount"></span></div>
+        <div class="reflog" id="reflog"></div>
+      </section>
+    </aside>
+  </div>
+
+  <section class="card ll">
+    <h2>Commit é uma lista ligada?</h2>
+    <pre><span class="c">// um commit, se fosse uma struct em C</span>
+struct commit {
+  char           hash[41];   <span class="c">// SHA-1 de TUDO abaixo</span>
+  struct tree   *tree;       <span class="c">// snapshot completo dos arquivos</span>
+  struct commit *parents[];  <span class="c">// 0, 1 ou 2+ (merge)</span>
+  char          *author, *committer, *message;
+};
+
+<span class="c">// branches e HEAD: só ponteiros soltos</span>
+struct commit *master  = f44c6e0;
+struct commit *feature = a9167c2;
+void          *HEAD    = &amp;feature; <span class="c">// aponta p/ a branch</span></pre>
+    <ul>
+      <li><strong>Quase isso, mas o ponteiro aponta para trás.</strong> Cada commit guarda o <em>pai</em>, nunca o próximo. Por isso o <code>git log</code> anda do mais novo para o mais antigo, e um commit não sabe quem são os filhos dele.</li>
+      <li><strong>É um grafo, não uma lista.</strong> Dois commits podem ter o mesmo pai (o "Y" do passo 3), e um merge tem dois pais. O nome técnico é DAG, grafo acíclico dirigido.</li>
+      <li><strong>O nó é imutável.</strong> O hash é calculado a partir do tree, do pai, das datas e da mensagem. Mudou o pai, mudou o hash. Por isso o rebase não consegue "mover" um commit: ele cria uma cópia nova e deixa a antiga para trás.</li>
+      <li><strong>A branch é a variável que segura a cabeça da lista.</strong> <code>reset</code> e o final do <code>rebase</code> só trocam o endereço guardado nela. Um nó sem nenhum ponteiro chegando nele é o órfão, que o <code>git gc</code> funciona como o <code>free()</code> que recolhe depois.</li>
+    </ul>
+  </section>
+</div>
+
+<script>
+(function(){
+const C = {
+  '54c12e6':{lane:0,row:0,b:'m',msg:'Adiciona README.md',parent:null,tree:'d339ce4',ad:'27/11 22:40',cd:'27/11 22:40'},
+  '8972e60':{lane:1,row:1,b:'f',msg:'Criada branch feature e adiciona primeiro arquivo de teste nela',parent:'54c12e6',tree:'d78be49',ad:'27/11 22:43',cd:'27/11 22:43'},
+  '6654640':{lane:0,row:2,b:'m',msg:'Adiciona primeiro arquivo na master, após criação',parent:'54c12e6',tree:'a00df13',ad:'27/11 23:12',cd:'27/11 23:12'},
+  'd2a4369':{lane:1,row:3,b:'f',msg:'Modifica example.md',parent:'8972e60',tree:'a625bbd',ad:'27/11 23:18',cd:'27/11 23:18'},
+  'a390ab5':{lane:0,row:4,b:'m',msg:'Modifica example-master.md',parent:'6654640',tree:'c1824aa',ad:'27/11 23:20',cd:'27/11 23:20'},
+  'f44c6e0':{lane:0,row:5,b:'m',msg:'Modifica example-master.md',parent:'a390ab5',tree:'38e1f02',ad:'27/11 23:20',cd:'27/11 23:20'},
+  '5af3bea':{lane:1,row:6,b:'f',msg:'Modifica example.md',parent:'d2a4369',tree:'ba826c0',ad:'27/11 23:21',cd:'27/11 23:21'},
+  'e1e64f4':{lane:0,row:7,b:'f',msg:'Criada branch feature e adiciona primeiro arquivo de teste nela',parent:'f44c6e0',tree:'bc5e049',ad:'27/11 22:43',cd:'28/11 00:01',copyOf:'8972e60'},
+  '8219759':{lane:0,row:8,b:'f',msg:'Modifica example.md',parent:'e1e64f4',tree:'f8b4737',ad:'27/11 23:18',cd:'28/11 00:01',copyOf:'d2a4369'},
+  'a9167c2':{lane:0,row:9,b:'f',msg:'Modifica example.md',parent:'8219759',tree:'c4d43ba',ad:'27/11 23:21',cd:'28/11 00:01',copyOf:'5af3bea'}
+};
+const COPY = {}; for (const h in C) if (C[h].copyOf) COPY[C[h].copyOf] = h;
+
+const RL = [
+ [0,'54c12e6','commit (initial): Adiciona README.md'],
+ [1,'54c12e6','checkout: moving from master to feature'],
+ [1,'8972e60','commit: Criada branch feature e adiciona primeiro arquivo de teste nela'],
+ [2,'54c12e6','checkout: moving from feature to master'],
+ [2,'8972e60','checkout: moving from master to feature'],
+ [2,'54c12e6','checkout: moving from feature to master'],
+ [2,'6654640','commit: Adiciona primeiro arquivo na master, após criação'],
+ [3,'8972e60','checkout: moving from master to feature'],
+ [3,'6654640','checkout: moving from feature to master'],
+ [3,'8972e60','checkout: moving from master to feature'],
+ [3,'d2a4369','commit: Modifica example.md'],
+ [4,'6654640','checkout: moving from feature to master'],
+ [4,'6654640','checkout: moving from master to master'],
+ [4,'a390ab5','commit: Modifica example-master.md'],
+ [4,'f44c6e0','commit: Modifica example-master.md'],
+ [5,'d2a4369','checkout: moving from master to feature'],
+ [5,'5af3bea','commit: Modifica example.md'],
+ [5,'5af3bea','checkout: moving from feature to feature'],
+ [5,'5af3bea','checkout: moving from feature to feature'],
+ [6,'f44c6e0','rebase (start): checkout master'],
+ [7,'e1e64f4','rebase (pick): Criada branch feature e adiciona primeiro arquivo de teste nela'],
+ [8,'8219759','rebase (pick): Modifica example.md'],
+ [9,'a9167c2','rebase (pick): Modifica example.md'],
+ [10,'a9167c2','rebase (finish): returning to refs/heads/feature'],
+ [11,'5af3bea','reset: moving to 5af3bea']
+];
+
+const base5 = ['54c12e6','8972e60','6654640','d2a4369','a390ab5','f44c6e0','5af3bea'];
+const mk = (ok, orphan=[], gone=[]) => { const o={}; ok.forEach(h=>o[h]='ok'); orphan.forEach(h=>o[h]='orphan'); gone.forEach(h=>o[h]='gone'); return o; };
+const newer = ['e1e64f4','8219759','a9167c2'];
+const olds  = ['8972e60','d2a4369','5af3bea'];
+const keep  = ['54c12e6','6654640','a390ab5','f44c6e0'];
+
+const S = [
+ {kind:'real', c:mk(['54c12e6']), r:{master:'54c12e6',HEAD:'master'}, focus:'54c12e6',
+  t:'Primeiro commit na master', cmd:'git commit -m "Adiciona README.md"',
+  b:'<p>O repositório começa com um único commit, sem pai. A branch <code>master</code> é só um ponteiro para ele, e o <code>HEAD</code> aponta para a <code>master</code>, porque é nela que você está.</p>'},
+ {kind:'real', c:mk(['54c12e6','8972e60']), r:{master:'54c12e6',feature:'8972e60',HEAD:'feature'}, focus:'8972e60',
+  t:'Nasce a feature, com o primeiro commit dela', cmd:'git checkout -b feature\ngit commit -m "Criada branch feature e ..."',
+  b:'<p>Criar a branch só criou mais um ponteiro, no mesmo commit <code>54c12e6</code>. O commit novo <code>8972e60</code> guarda <code>54c12e6</code> como pai. A <code>feature</code> avança, e a <code>master</code> fica onde estava.</p>'},
+ {kind:'real', c:mk(['54c12e6','8972e60','6654640']), r:{master:'6654640',feature:'8972e60',HEAD:'master'}, focus:'6654640',
+  t:'A master anda sozinha e o histórico vira um Y', cmd:'git checkout master\ngit commit -m "Adiciona primeiro arquivo na master, ..."',
+  b:'<p><code>6654640</code> também tem <code>54c12e6</code> como pai. Agora dois commits apontam para o mesmo pai, e as branches divergiram.</p><p>No reflog aparecem as idas e vindas entre as branches antes desse commit.</p>'},
+ {kind:'real', c:mk(['54c12e6','8972e60','6654640','d2a4369']), r:{master:'6654640',feature:'d2a4369',HEAD:'feature'}, focus:'d2a4369',
+  t:'Mais um commit na feature', cmd:'git checkout feature\ngit commit -m "Modifica example.md"',
+  b:'<p><code>d2a4369</code> aponta para <code>8972e60</code>. Cada commit só conhece o próprio pai. Quem sabe onde a branch termina é o ponteiro <code>feature</code>.</p>'},
+ {kind:'real', c:mk(['54c12e6','8972e60','6654640','d2a4369','a390ab5','f44c6e0']), r:{master:'f44c6e0',feature:'d2a4369',HEAD:'master'}, focus:'f44c6e0',
+  t:'Dois commits na master', cmd:'git checkout master\ngit commit -m "Modifica example-master.md"   # 2x',
+  b:'<p><code>a390ab5</code> e <code>f44c6e0</code>. Agora a master tem três commits que a feature não tem.</p>'},
+ {kind:'real', c:mk(base5), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'feature'}, focus:'5af3bea',
+  t:'Antes do rebase', cmd:'git checkout feature\ngit commit -m "Modifica example.md"',
+  b:'<p>Este é o estado em que você rodou o rebase. A feature tem três commits próprios (<code>8972e60</code>, <code>d2a4369</code>, <code>5af3bea</code>), que saem de <code>54c12e6</code>. A master tem outros três que a feature não tem.</p>'},
+ {kind:'real', c:mk(base5), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'f44c6e0',ORIG_HEAD:'5af3bea'}, focus:'f44c6e0',
+  t:'rebase (start): o HEAD vai para a ponta da master', cmd:'git rebase master',
+  b:'<p>O Git anota a posição antiga em <code>ORIG_HEAD</code> (<code>5af3bea</code>), solta o HEAD da branch (<em>detached HEAD</em>) e o coloca em <code>f44c6e0</code>, a nova base.</p><p>A branch <code>feature</code> ainda não se moveu.</p>'},
+ {kind:'real', c:mk(base5.concat(['e1e64f4'])), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'e1e64f4',ORIG_HEAD:'5af3bea'}, focus:'e1e64f4', ghost:['8972e60','e1e64f4'],
+  t:'pick 1 de 3: 8972e60 vira e1e64f4', cmd:'# interno: aplica o que 8972e60 mudou\n# em cima de f44c6e0 e commita',
+  b:'<p>O Git calcula o que <code>8972e60</code> mudou e aplica essas mudanças em cima de <code>f44c6e0</code>. O resultado é um commit novo, com a mesma mensagem e a mesma data de autoria, mas outro pai e outro snapshot. Como o hash é calculado a partir disso tudo, o hash muda. Veja a comparação embaixo do grafo.</p><p>Se essas mudanças conflitassem com a master, o rebase pararia exatamente aqui, esperando <code>--continue</code>, <code>--skip</code> ou <code>--abort</code>.</p>'},
+ {kind:'real', c:mk(base5.concat(['e1e64f4','8219759'])), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'8219759',ORIG_HEAD:'5af3bea'}, focus:'8219759', ghost:['d2a4369','8219759'],
+  t:'pick 2 de 3: d2a4369 vira 8219759', cmd:'# interno: aplica o que d2a4369 mudou\n# em cima de e1e64f4 e commita',
+  b:'<p>O pai do commit novo é <code>e1e64f4</code>, a cópia que acabou de nascer, e não o original <code>8972e60</code>. A cadeia nova é construída em cima das cópias.</p>'},
+ {kind:'real', c:mk(base5.concat(newer)), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'a9167c2',ORIG_HEAD:'5af3bea'}, focus:'a9167c2', ghost:['5af3bea','a9167c2'],
+  t:'pick 3 de 3: 5af3bea vira a9167c2', cmd:'# interno: aplica o que 5af3bea mudou\n# em cima de 8219759 e commita',
+  b:'<p>As três cópias estão prontas. Neste momento existem dois históricos completos da feature lado a lado, e a branch <code>feature</code> ainda aponta para o antigo.</p>'},
+ {kind:'now', c:mk(keep.concat(newer), olds), r:{master:'f44c6e0',feature:'a9167c2',HEAD:'feature',ORIG_HEAD:'5af3bea'}, focus:'a9167c2',
+  t:'rebase (finish): a feature troca de ponteiro', cmd:'Successfully rebased and updated refs/heads/feature.',
+  b:'<p>Só agora a branch <code>feature</code> é movida para <code>a9167c2</code>, e o HEAD volta a apontar para ela. O rebase termina com essa única troca de ponteiro.</p><p>Os três commits originais continuam guardados, mas nenhuma branch chega mais neles: <strong>viraram órfãos</strong>. Ainda dá para alcançá-los pelo reflog e pelo <code>ORIG_HEAD</code>. Este é o estado atual do seu repositório.</p>'},
+ {kind:'sim', c:mk(keep.concat(olds), newer), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'feature',ORIG_HEAD:'a9167c2'}, focus:'5af3bea',
+  t:'Simulação: git reset --hard 5af3bea', cmd:'git reset --hard 5af3bea    # ou: git reset --hard ORIG_HEAD',
+  b:'<p>O reset só move o ponteiro <code>feature</code> de volta para <code>5af3bea</code> e reescreve o staging e os arquivos para ficarem iguais a ele. Nada é apagado.</p><p>Os papéis se invertem: os commits do rebase é que ficam órfãos. O próprio reset grava <code>ORIG_HEAD = a9167c2</code>, então <code>git reset --hard ORIG_HEAD</code> voltaria para a versão rebaseada.</p>'},
+ {kind:'sim', c:mk(keep.concat(olds), [], newer), r:{master:'f44c6e0',feature:'5af3bea',HEAD:'feature'}, focus:'5af3bea', expire:newer,
+  t:'Simulação: semanas depois, o git gc', cmd:'git gc    # o Git também roda sozinho de tempos em tempos',
+  b:'<p>Um commit órfão só sobrevive enquanto alguma entrada do reflog aponta para ele. Por padrão essas entradas expiram em uns 30 dias. Depois disso o <code>git gc</code> pode apagar <code>e1e64f4</code>, <code>8219759</code> e <code>a9167c2</code> de vez. A essa altura o <code>ORIG_HEAD</code> já teria sido sobrescrito por outros comandos.</p><p>Para guardar um commit para sempre, basta criar uma branch nele: <code>git branch backup a9167c2</code>.</p>'}
+];
+
+/* ---------- SVG ---------- */
+const NS='http://www.w3.org/2000/svg';
+const svg=document.getElementById('g');
+const W=760, ROWH=50, TOP=16, NROW=10, H=TOP*2+NROW*ROWH;
+const LX=[214,266], CHIP_R=190, TX=304, MX=374;
+svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e;};
+const P=h=>({x:LX[C[h].lane],y:TOP+(NROW-1-C[h].row)*ROWH+ROWH/2});
+const col=h=>C[h].b==='m'?'var(--master)':'var(--feature)';
+
+const gHit=el('g',{},svg), gConn=el('g',{},svg), gEdge=el('g',{},svg), gTrail=el('g',{},svg), gNode=el('g',{},svg), gText=el('g',{},svg), gChip=el('g',{},svg);
+const selRing=el('circle',{class:'sel',r:13,cx:0,cy:0},gNode);
+const N={};
+const trunc=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+for(const h in C){
+  const {x,y}=P(h), c=C[h], o={};
+  o.hit=el('rect',{class:'hit',x:0,y:y-ROWH/2+2,width:W,height:ROWH-4,rx:6},gHit);
+  o.hit.addEventListener('click',()=>{ if(cur().c[h]) { selected=h; drawInspector(); placeSel(); }});
+  o.conn=el('line',{class:'conn',x1:CHIP_R+4,y1:y,x2:x-12,y2:y},gConn);
+  if(c.parent){
+    const p=P(c.parent);
+    const d = p.x===x ? `M${x} ${y} L${p.x} ${p.y}` : `M${x} ${y} C${x} ${(y+p.y)/2+10} ${p.x} ${(y+p.y)/2-10} ${p.x} ${p.y-0}`;
+    o.edge=el('path',{class:'edge',d,stroke:col(h)},gEdge);
+  }
+  o.node=el('g',{class:'node'},gNode);
+  el('circle',{cx:x,cy:y,r:8,fill:col(h)},o.node);
+  const tg=el('g',{class:'rowtext'},gText); o.text=tg;
+  const th=el('text',{class:'h',x:TX,y:y+4},tg); th.textContent=h;
+  const tm=el('text',{class:'msg',x:MX,y:y+4},tg);
+  const ms=el('tspan',{},tm); ms.textContent=trunc(c.msg,33);
+  o.tag=el('tspan',{class:'tag',dx:8},tm);
+  el('title',{},tg).textContent=c.msg;
+  N[h]=o;
+}
+const REFS=['master','feature','HEAD','ORIG_HEAD'];
+const CH={};
+REFS.forEach(r=>{
+  const g=el('g',{class:'chip '+({master:'master',feature:'feature',HEAD:'head',ORIG_HEAD:'orig'})[r]},gChip);
+  const rect=el('rect',{x:0,y:0,height:22,rx:5},g);
+  const t=el('text',{x:9,y:15},g);
+  g.style.opacity=0;
+  CH[r]={g,rect,t,w:60};
+});
+function chipLabel(r,refs){
+  if(r==='master'||r==='feature') return refs.HEAD===r ? 'HEAD → '+r : r;
+  if(r==='HEAD') return 'HEAD (detached)';
+  return 'ORIG_HEAD';
+}
+
+/* ---------- state ---------- */
+let i=0, selected=S[0].focus, timer=null;
+const cur=()=>S[i];
+
+function placeSel(){
+  const st=cur().c[selected];
+  if(!st||st==='gone'){selRing.style.opacity=0;return;}
+  const {x,y}=P(selected);
+  selRing.style.opacity=1; selRing.style.transform=`translate(${x}px,${y}px)`;
+}
+
+function render(prev){
+  const s=cur();
+  // commits
+  for(const h in C){
+    const st=s.c[h], o=N[h];
+    const show = !!st;
+    o.node.classList.toggle('orphan',st==='orphan');
+    o.node.classList.toggle('gone',st==='gone');
+    o.text.classList.toggle('orphan',st==='orphan'||st==='gone');
+    o.text.classList.toggle('gone',st==='gone');
+    o.node.style.opacity = !show?0 : st==='gone'?0 : 1;
+    o.text.style.opacity = !show?0 : st==='gone'?.35 : 1;
+    o.hit.style.display = show && st!=='gone' ? '' : 'none';
+    if(o.edge){ o.edge.classList.toggle('orphan',st==='orphan'); o.edge.style.opacity = !show||st==='gone'?0:(st==='orphan'?.8:1); }
+    let tag='';
+    if(st==='orphan') tag='· órfão';
+    else if(st==='gone') tag='· apagado pelo gc';
+    else if(C[h].copyOf && show) tag='← cópia de '+C[h].copyOf;
+    o.tag.textContent=tag;
+    o.tag.setAttribute('class','tag'+(st==='orphan'||st==='gone'?' orph':''));
+    o.node.style.transitionDelay = o.text.style.transitionDelay = (o.edge? (o.edge.style.transitionDelay='') : '', '');
+  }
+  // ghost (só avançando)
+  if(s.ghost && prev===i-1){
+    const [from,to]=s.ghost, a=P(from), b=P(to);
+    [N[to].node,N[to].text].forEach(e=>e.style.transitionDelay='.55s');
+    if(N[to].edge) N[to].edge.style.transitionDelay='.55s';
+    N[to].node.style.opacity=0; void N[to].node.getBoundingClientRect(); N[to].node.style.opacity=1;
+    const tr=el('path',{class:'trail',d:`M${a.x} ${a.y} C${a.x+70} ${a.y} ${b.x+70} ${b.y} ${b.x} ${b.y}`},gTrail);
+    const gh=el('circle',{class:'ghost',r:8,cx:0,cy:0},gTrail);
+    gh.style.transform=`translate(${a.x}px,${a.y}px)`;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{gh.style.transform=`translate(${b.x}px,${b.y}px)`;}));
+    setTimeout(()=>{tr.style.opacity=0;gh.style.opacity=0;},800);
+    setTimeout(()=>{tr.remove();gh.remove();},1500);
+  }
+  // chips
+  const at={};
+  REFS.forEach(r=>{
+    let target = s.r[r];
+    if(r==='HEAD'){ if(!target||!C[target]) target=null; }
+    if(!target){ CH[r].g.style.opacity=0; return; }
+    (at[target]=at[target]||[]).push(r);
+  });
+  for(const h in C) N[h].conn.style.opacity = at[h] && s.c[h] ? 1 : 0;
+  for(const h in at){
+    let x=CHIP_R; const {y}=P(h);
+    at[h].forEach(r=>{
+      const ch=CH[r]; ch.t.textContent=chipLabel(r,s.r);
+      let w; try{ w=ch.t.getComputedTextLength()+18; }catch(e){ w=0; }
+      if(!w||w<20) w=ch.t.textContent.length*7+18;
+      ch.rect.setAttribute('width',w);
+      x-=w;
+      ch.g.style.transform=`translate(${x}px,${y-11}px)`;
+      ch.g.style.opacity=1;
+      x-=6;
+    });
+  }
+  placeSel();
+  drawStory(); drawPtrs(prev); drawReflog(); drawInspector();
+  const vis=Object.values(s.c).filter(v=>v!=='gone').length, orph=Object.values(s.c).filter(v=>v==='orphan').length;
+  document.getElementById('graphNote').textContent = `${vis} commits guardados · ${orph} órfãos`;
+}
+
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+function drawStory(){
+  const s=cur();
+  document.getElementById('count').textContent=`Passo ${i+1} de ${S.length}`;
+  const b=document.getElementById('badge');
+  b.className='badge '+s.kind;
+  b.textContent={real:'Aconteceu no seu repo',now:'Estado atual do seu repo',sim:'Simulação'}[s.kind];
+  document.getElementById('stitle').textContent=s.t;
+  document.getElementById('scmd').innerHTML=s.cmd.split('\n').map(l=>l.startsWith('#')||l.startsWith('Successfully')?`<span class="p">${esc(l)}</span>`:`<span class="p">$ </span>${esc(l)}`).join('\n');
+  document.getElementById('sbody').innerHTML=s.b;
+  document.getElementById('prev').disabled=i===0;
+  document.getElementById('next').disabled=i===S.length-1;
+  document.querySelectorAll('.stepdot').forEach((d,k)=>{d.classList.toggle('cur',k===i);d.classList.toggle('done',k<i);d.setAttribute('aria-current',k===i?'step':'false');});
+}
+function fmtRef(v,refs){ if(!v) return '<span class="none">—</span>'; if(v==='master'||v==='feature') return '→ '+v+' <span class="none">('+refs[v]+')</span>'; return v; }
+function drawPtrs(prev){
+  const s=cur(), p=(prev!=null&&S[prev])?S[prev].r:s.r;
+  const rows=[['master','branch'],['feature','branch'],['HEAD', s.r.HEAD&&C[s.r.HEAD]?'solto (detached)':'onde você está'],['ORIG_HEAD','posição antes do último rebase/reset']];
+  document.getElementById('ptrs').innerHTML=rows.map(([r,d])=>{
+    const changed = prev!==i && (s.r[r]||null)!==(p[r]||null);
+    return `<tr><td><strong>${r}</strong> <span class="none" style="font-size:.82rem">${d}</span></td><td><span class="${changed?'chg':''}">${fmtRef(s.r[r],s.r)}</span></td></tr>`;
+  }).join('');
+}
+function drawReflog(){
+  const s=cur(), exp=new Set(s.expire||[]);
+  const rows=RL.filter(e=>e[0]<=i && !(e[0]===11 && i<11));
+  let n=0; const out=[];
+  for(let k=rows.length-1;k>=0;k--){
+    const [st,h,d]=rows[k]; const isExp=exp.has(h);
+    const label=isExp?'expirou':`HEAD@{${n++}}`;
+    out.push(`<div class="rl${st===i?' new':''}${st>=11?' sim':''}${isExp?' exp':''}"><span class="h">${h}</span><span class="n">${label}:</span><span class="d" title="${esc(d)}">${esc(d)}</span></div>`);
+  }
+  document.getElementById('reflog').innerHTML=out.join('')||'<div class="rl-empty">vazio</div>';
+  document.getElementById('rlcount').textContent=`${n} entradas${i>=11?' · inclui simulação':''}`;
+}
+function drawInspector(){
+  const s=cur(), h=selected, c=C[h], st=s.c[h];
+  const pair = c.copyOf ? [c.copyOf,h] : (COPY[h] && s.c[COPY[h]] && s.c[COPY[h]]!=='gone' ? [h,COPY[h]] : null);
+  const obj=document.getElementById('obj'), note=document.getElementById('inspNote');
+  const stTxt = st==='orphan'?' · órfão':st==='gone'?' · apagado':'';
+  if(pair){
+    const [a,b]=pair, A=C[a], B=C[b];
+    document.getElementById('inspTitle').textContent='Original e cópia lado a lado';
+    const row=(k,va,vb,cls='')=>`<tr><th>${k}</th><td class="${cls}${va!==vb?' diff':''}">${esc(va)}</td><td class="${cls}${va!==vb?' diff':''}">${esc(vb)}</td></tr>`;
+    obj.innerHTML=`<table><thead><tr><th></th><th>original</th><th>cópia do rebase</th></tr></thead><tbody>
+      ${row('commit',a,b)}
+      ${row('parent',A.parent||'—',B.parent||'—')}
+      ${row('tree',A.tree,B.tree)}
+      ${row('autoria',A.ad,B.ad)}
+      ${row('commit em',A.cd,B.cd)}
+      ${row('mensagem',A.msg,B.msg,'msgc')}</tbody></table>`;
+    note.textContent='Destacado o que mudou. O pai é outro, e o tree também, porque o snapshot da cópia já inclui os arquivos da master. A data de autoria se mantém, mas a data do commit é a do momento do rebase. Qualquer diferença nesses campos gera um hash novo.';
+  } else {
+    document.getElementById('inspTitle').textContent='Por dentro do commit'+stTxt;
+    obj.innerHTML=`<table><tbody>
+      <tr><th>commit</th><td>${h}</td></tr>
+      <tr><th>parent</th><td>${c.parent||'— (commit inicial, sem pai)'}</td></tr>
+      <tr><th>tree</th><td>${c.tree}</td></tr>
+      <tr><th>autoria</th><td>${c.ad}</td></tr>
+      <tr><th>commit em</th><td>${c.cd}</td></tr>
+      <tr><th>mensagem</th><td class="msgc">${esc(c.msg)}</td></tr></tbody></table>`;
+    note.textContent = st==='orphan' ? 'Ainda existe no banco de objetos. Nenhuma branch aponta para ele, mas o reflog sim.'
+      : 'Este é o conteúdo real do objeto (git cat-file -p '+h+'). O commit guarda só o pai, nunca o próximo.';
+  }
+}
+
+/* ---------- controls ---------- */
+const dots=document.getElementById('dots');
+S.forEach((s,k)=>{const d=document.createElement('button');d.type='button';d.className='stepdot'+(s.kind==='sim'?' sim':'');d.setAttribute('aria-label',`Passo ${k+1}: ${s.t}`);d.title=s.t;d.addEventListener('click',()=>{stop();go(k);});dots.appendChild(d);});
+function go(k){ if(k<0||k>=S.length) return; const prev=i; i=k; selected=S[i].focus; render(prev); }
+function stop(){ if(timer){clearInterval(timer);timer=null;} document.getElementById('play').textContent='▶ Reproduzir'; }
+document.getElementById('prev').addEventListener('click',()=>{stop();go(i-1);});
+document.getElementById('next').addEventListener('click',()=>{stop();go(i+1);});
+document.getElementById('play').addEventListener('click',()=>{
+  if(timer){stop();return;}
+  if(i===S.length-1) go(0);
+  document.getElementById('play').textContent='❚❚ Pausar';
+  timer=setInterval(()=>{ if(i>=S.length-1){stop();return;} go(i+1); },3400);
+});
+document.addEventListener('keydown',e=>{ if(e.target.closest('input,textarea')) return; if(e.key==='ArrowRight'){stop();go(i+1);} if(e.key==='ArrowLeft'){stop();go(i-1);} });
+
+svg.classList.add('no-anim');
+render(0);
+requestAnimationFrame(()=>requestAnimationFrame(()=>svg.classList.remove('no-anim')));
+if(document.fonts&&document.fonts.ready) document.fonts.ready.then(()=>{svg.classList.add('no-anim');render(i);requestAnimationFrame(()=>svg.classList.remove('no-anim'));});
+})();
+</script>
